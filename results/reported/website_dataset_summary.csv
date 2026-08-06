@@ -1,0 +1,9 @@
+dataset,release_family,accuracy_mean,precision_mean,recall_mean,f1_mean,coverage_mean,workload_reduction_mean,search_seconds,reconstruction_seconds,configuration,source_objects,provenance_class
+E3-Theia,DARPA E3,99.56,97.75,97.89,97.82,89.90,58.70,17,27,"gamma=1.0;lambda=0.3;T=0.4;D=6;K=7","tab:accrute;tab:abluty;tab:perform",manuscript_reported_aggregate
+E3-Trace,DARPA E3,99.55,97.84,97.67,97.75,91.29,57.85,17,27,"gamma=1.0;lambda=0.3;T=0.4;D=6;K=7","tab:accrute;fig:param_analysis;tab:perform",manuscript_reported_aggregate
+E3-Cadets,DARPA E3,99.68,98.64,98.13,98.39,89.34,58.03,17,27,"gamma=1.0;lambda=0.3;T=0.4;D=6;K=7","tab:accrute;tab:method_comparison;tab:perform",manuscript_reported_aggregate
+E3-ClearScope,DARPA E3,99.70,98.91,98.13,98.52,97.56,64.47,17,27,"gamma=1.0;lambda=0.3;T=0.4;D=6;K=7","tab:accrute;tab:method_comparison;tab:perform",manuscript_reported_aggregate
+E5-Theia,DARPA E5,97.80,84.38,95.78,89.72,93.81,47.74,21,28,"gamma=1.0;lambda=0.3;T=0.4;D=6;K=7","tab:accrute;tab:method_comparison;tab:perform",manuscript_reported_aggregate
+E5-Cadets,DARPA E5,98.50,89.41,95.88,92.53,89.59,47.78,21,28,"gamma=1.0;lambda=0.3;T=0.4;D=6;K=7","tab:accrute;tab:method_comparison;tab:perform",manuscript_reported_aggregate
+OpTC,DARPA OpTC,98.26,88.24,95.26,91.62,90.12,32.57,23,30,"gamma=1.0;lambda=0.3;T=0.4;D=6;K=7","tab:accrute;tab:method_comparison;tab:perform",manuscript_reported_aggregate
+ATLAS,ATLAS,99.66,98.64,97.91,98.27,95.74,63.37,16,19,"gamma=1.0;lambda=0.3;T=0.4;D=6;K=7","tab:accrute;tab:method_comparison;tab:perform",manuscript_reported_aggregate

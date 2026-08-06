@@ -125,7 +125,7 @@ def test_reported_manifest_binds_every_payload() -> None:
     manifest = json.loads((REPORTED / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["format_version"] == "attackweaver-reported-results-v1"
     assert manifest["source_manuscript_sha256"] == MANUSCRIPT_SHA256
-    assert len(manifest["files"]) == 24
+    assert len(manifest["files"]) == 25
     for relative, descriptor in manifest["files"].items():
         path = REPORTED / relative
         payload = path.read_bytes()
@@ -154,3 +154,50 @@ def test_reported_rq5_scalability_has_all_six_paper_points() -> None:
     assert {row["provenance_class"] for row in rows} == {
         "manuscript_reported_aggregate"
     }
+
+
+def test_website_dataset_summary_restores_all_release_views() -> None:
+    with (REPORTED / "website_dataset_summary.csv").open(
+        newline="", encoding="utf-8"
+    ) as handle:
+        rows = list(csv.DictReader(handle))
+    assert [row["dataset"] for row in rows] == [
+        "E3-Theia",
+        "E3-Trace",
+        "E3-Cadets",
+        "E3-ClearScope",
+        "E5-Theia",
+        "E5-Cadets",
+        "OpTC",
+        "ATLAS",
+    ]
+    assert {row["configuration"] for row in rows} == {
+        "gamma=1.0;lambda=0.3;T=0.4;D=6;K=7"
+    }
+    assert {row["provenance_class"] for row in rows} == {
+        "manuscript_reported_aggregate"
+    }
+    expected = {
+        "E3-Theia": (99.56, 97.75, 97.89, 97.82, 89.90, 58.70, 17, 27),
+        "E3-Trace": (99.55, 97.84, 97.67, 97.75, 91.29, 57.85, 17, 27),
+        "E3-Cadets": (99.68, 98.64, 98.13, 98.39, 89.34, 58.03, 17, 27),
+        "E3-ClearScope": (99.70, 98.91, 98.13, 98.52, 97.56, 64.47, 17, 27),
+        "E5-Theia": (97.80, 84.38, 95.78, 89.72, 93.81, 47.74, 21, 28),
+        "E5-Cadets": (98.50, 89.41, 95.88, 92.53, 89.59, 47.78, 21, 28),
+        "OpTC": (98.26, 88.24, 95.26, 91.62, 90.12, 32.57, 23, 30),
+        "ATLAS": (99.66, 98.64, 97.91, 98.27, 95.74, 63.37, 16, 19),
+    }
+    columns = (
+        "accuracy_mean",
+        "precision_mean",
+        "recall_mean",
+        "f1_mean",
+        "coverage_mean",
+        "workload_reduction_mean",
+        "search_seconds",
+        "reconstruction_seconds",
+    )
+    assert {
+        row["dataset"]: tuple(float(row[column]) for column in columns)
+        for row in rows
+    } == expected

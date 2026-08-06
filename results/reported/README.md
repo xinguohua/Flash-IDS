@@ -11,6 +11,10 @@ AttackWeaver project page and the paper-to-code checks.
   The current stage-overhead schema records partition time/host memory,
   search time/host/GPU memory, and reconstruction time/host/GPU memory in the
   units printed by the paper.
+- `website_dataset_summary.csv` is a lossless eight-release-view index used by
+  the website carousel. It combines the paper operating-point matching,
+  coverage, workload-reduction, and family-level stage-time values without
+  estimating additional measurements.
 - `rq4/*.csv` contains the exact five-point E3-Trace sensitivity series for
   Leiden resolution, evidence compactness, graph-level matching threshold,
   search depth, and search width.
