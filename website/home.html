@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AttackWeaver: Match then Reason through GNN-LLM Synergy for Provenance-based Threat Hunting</title>
+  <style>
+    :root { --ink:#17212b; --muted:#5f6b76; --line:#d8e0e6; --accent:#a95f2b; --soft:#f5f7f8; --warn:#fff6e7; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); font:16px/1.55 Arial, sans-serif; background:white; }
+    main { max-width:1080px; margin:auto; padding:34px 28px 48px; }
+    .eyebrow { color:var(--accent); font-weight:700; letter-spacing:.08em; text-transform:uppercase; font-size:12px; }
+    h2 { margin:.3rem 0 1rem; font:700 30px/1.18 Georgia, serif; }
+    h3 { margin:0 0 .45rem; font-size:17px; }
+    p { margin:.55rem 0; }
+    .lede { color:#34414c; font-size:17px; max-width:920px; }
+    .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:24px 0; }
+    .metric { border:1px solid var(--line); border-top:3px solid var(--accent); padding:16px; background:var(--soft); }
+    .metric b { display:block; font-size:25px; }
+    .metric span { color:var(--muted); font-size:13px; }
+    .modules { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:22px 0; }
+    .module { border:1px solid var(--line); border-radius:8px; padding:18px; }
+    .module strong { color:var(--accent); font-size:13px; }
+    .status { background:var(--warn); border-left:4px solid #d39132; padding:15px 17px; margin:24px 0; }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; }
+    a.button { background:var(--ink); border-radius:5px; color:white; padding:10px 15px; text-decoration:none; font-weight:700; }
+    a.button.secondary { background:white; border:1px solid var(--ink); color:var(--ink); }
+    @media (max-width:760px) { .metrics,.modules { grid-template-columns:1fr 1fr; } }
+    @media (max-width:480px) { main { padding:24px 18px; } .metrics,.modules { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">TDSC working artifact</div>
+  <h2>From report fragments to log-grounded attack chains</h2>
+  <p class="lede">AttackWeaver partitions large provenance graphs into behavior-preserving communities, matches report-derived query graphs through a type-aligned GNN evidence bottleneck, and asks an instruction-tuned LLM to select only triples that were actually observed in audit logs. The selected evidence is expanded into temporally organized attack chains without permitting invented entities or edges.</p>
+
+  <section class="metrics" aria-label="Headline results reported by the manuscript">
+    <div class="metric"><b>99.7%</b><span>maximum graph-matching accuracy</span></div>
+    <div class="metric"><b>93.21%</b><span>average attack-node coverage</span></div>
+    <div class="metric"><b>3.18%</b><span>average attack-chain node false-positive rate</span></div>
+    <div class="metric"><b>57.69%</b><span>average workload reduction</span></div>
+  </section>
+
+  <section class="modules">
+    <article class="module"><strong>01 · PARTITION</strong><h3>Process-resource communities</h3><p>Leiden partitioning uses process lineage and shared-resource access weights to preserve coherent program behavior.</p></article>
+    <article class="module"><strong>02 · MATCH</strong><h3>Interpretable evidence graph</h3><p>A five-layer type-aligned encoder learns provenance-edge retention probabilities and re-matches a soft, compact evidence graph.</p></article>
+    <article class="module"><strong>03 · REASON</strong><h3>Grounded path expansion</h3><p>Top-scored anchors seed bidirectional traversal; the LLM may select candidate IDs, but cannot add an unobserved triple.</p></article>
+  </section>
+
+  <aside class="status"><b>Reproduction boundary.</b> The public repository provides a paper-derived reference implementation and synthetic contract tests. The final 3,915-sample tuning corpus, report-derived graph annotations, final paper-aligned checkpoints, and five raw experimental runs are not available in the public artifact; therefore the reported numbers above are manuscript results, not values regenerated from this checkout.</aside>
+
+  <div class="actions">
+    <a class="button" href="https://github.com/xinguohua/Flash-IDS" target="_blank" rel="noopener">Source repository</a>
+    <a class="button secondary" href="https://github.com/xinguohua/Flash-IDS/blob/main/REPRODUCTION.md" target="_blank" rel="noopener">Reproduction status</a>
+    <a class="button secondary" href="https://sites.google.com/view/attackweaver/home/prompt-templates-for-threat-hunting" target="_top">Prompt templates</a>
+  </div>
+</main>
+</body>
+</html>

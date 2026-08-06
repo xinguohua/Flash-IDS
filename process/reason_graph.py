@@ -1,3 +1,5 @@
+import ast
+import os
 import random
 import time
 from collections import deque
@@ -86,14 +88,31 @@ def call_llm(template):
     - 输入：template（prompt字符串）
     - 输出：LLM完整返回的文本内容
     """
+    api_key = os.environ.get("ATTACKWEAVER_LLM_API_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "ATTACKWEAVER_LLM_API_KEY is required for live LLM inference. "
+            "Never commit API keys to the repository."
+        )
+    model = os.environ.get("ATTACKWEAVER_LLM_MODEL")
+    if not model:
+        raise RuntimeError(
+            "ATTACKWEAVER_LLM_MODEL must identify the explicitly deployed model."
+        )
+
     client = OpenAI(
-        api_key="sk-xhUZwtWJmekrtdX2hLvnC6nnuNSfe6qNIidWbzRIQBoZCEMa",
-        base_url="https://api.chatanywhere.tech/v1"
+        api_key=api_key,
+        base_url=os.environ.get(
+            "ATTACKWEAVER_LLM_BASE_URL", "https://api.openai.com/v1"
+        ),
     )
 
     response = client.chat.completions.create(
-        model="gpt-4",
-        messages=[{"role": "user", "content": template}]
+        model=model,
+        messages=[{"role": "user", "content": template}],
+        temperature=0,
+        top_p=1,
+        max_tokens=1024,
     )
 
     answer = response.choices[0].message.content.strip()
@@ -194,7 +213,7 @@ def llm_select_neighbors(G, current_node, candidate_triples, current_path, llm =
 
         # 尝试解析返回值为三元组列表
         try:
-            selected = eval(response)
+            selected = ast.literal_eval(response)
             # 还原字符串三元组 → 原始 ID 三元组
             selected_triples = []
             for triple in selected:
@@ -454,5 +473,3 @@ def reson_test_model(pair, node_embeddings, edge_embeddings, model_path="saved_m
     converted = convert_path_ids_to_names(final_full_paths, pair[1])
     for path in converted:
         print(path)
-
-

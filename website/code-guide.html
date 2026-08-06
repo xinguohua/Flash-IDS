@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AttackWeaver code and reproduction guide</title>
+  <style>
+    :root { --ink:#18222c; --muted:#62707c; --accent:#a95f2b; --soft:#f4f6f7; --line:#d8e0e6; }
+    * { box-sizing:border-box; } body { margin:0; color:var(--ink); font:15px/1.55 Arial,sans-serif; }
+    main { max-width:1040px; margin:auto; padding:30px 26px 44px; }
+    h2 { font:700 27px/1.2 Georgia,serif; margin:0 0 8px; } h3 { color:var(--accent); margin:26px 0 8px; }
+    .status { border-left:4px solid #d39132; background:#fff6e7; padding:14px 16px; }
+    pre { overflow:auto; background:var(--soft); border:1px solid var(--line); border-radius:7px; padding:15px; font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
+    a { color:#155a91; } ul { padding-left:20px; }
+  </style>
+</head>
+<body>
+<main>
+  <h2>Code and reproduction guide</h2>
+  <p class="status"><b>Maintained source:</b> <a href="https://github.com/xinguohua/Flash-IDS" target="_blank" rel="noopener">github.com/xinguohua/Flash-IDS</a>. The <code>attackweaver/</code> package is the paper-derived implementation; the old <code>process/</code> tree is retained only for traceability.</p>
+
+  <h3>Install and validate</h3>
+  <pre>git clone https://github.com/xinguohua/Flash-IDS.git
+cd Flash-IDS
+python3.9 -m venv .venv
+source .venv/bin/activate
+pip install -e '.[test]'
+pytest</pre>
+
+  <h3>Paper-aligned modules</h3>
+  <pre>attackweaver/
+  graph.py       canonical triples, exact edge merging, explicit pruning
+  partition.py   process/resource weights and Leiden communities
+  embedding.py   explicit, seeded TransE training contract
+  matching.py    type-aligned two-pass evidence-graph matcher
+  training.py    paper-fixed Adam/batch/step optimization contract
+  pipeline.py    lossless event grounding and graph-bound handoff
+  reasoning.py   global-top-K grounded K=7, D=6 traversal
+  prompts.py     strict global candidate-ID prompt schemas
+  lora.py        caller-supplied corpus and LoRA manifest validation
+  metrics.py     graph, community, and node-level paper metrics</pre>
+
+  <h3>GNN optimization contract</h3>
+  <pre>from attackweaver.training import MatchingTrainer, MatchingTrainingConfig
+
+config = MatchingTrainingConfig(seed=2026)
+trainer = MatchingTrainer(model, config)
+trainer.fit(batch_factory)  # absolute step -&gt; exactly 20 graph pairs
+trainer.save_checkpoint("matching.pt")
+trainer.load_checkpoint("matching.pt")</pre>
+  <p>The trainer fixes Adam, learning rate <code>1e-4</code>, batch size 20, and 500,000 steps. The paper does not specify graph-pair sampling or BFS candidate construction, so the caller supplies that policy and persists any external sampler state.</p>
+
+  <h3>Required external artifacts</h3>
+  <ul>
+    <li>DARPA E3/E5, OpTC, and ATLAS audit data must be obtained from their original providers.</li>
+    <li>The final 3,915-sample tuning corpus, human report-graph annotations, final paper-aligned GNN checkpoint, and LoRA adapter are not in this public checkout.</li>
+    <li>Paper-unspecified choices—including TransE hyperparameters, Gumbel temperature, exact Qwen revision, and LoRA target modules—must be recorded explicitly.</li>
+  </ul>
+  <p>See <a href="https://github.com/xinguohua/Flash-IDS/blob/main/REPRODUCTION.md" target="_blank" rel="noopener">REPRODUCTION.md</a> for the exact claim boundary and <a href="https://github.com/xinguohua/Flash-IDS/blob/main/SECURITY.md" target="_blank" rel="noopener">SECURITY.md</a> before running any legacy code.</p>
+</main>
+</body>
+</html>

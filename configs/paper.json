@@ -1,0 +1,59 @@
+{
+  "paper": "AttackWeaver TDSC working manuscript",
+  "graph_simplification": {
+    "exact_same_type_parallel_edge_merge": true,
+    "self_loop_pruning": true,
+    "maintenance_relation_allowlist": null,
+    "functional_node_equivalence_rule": null,
+    "nonessential_node_rule": null,
+    "graph_isomorphism_hashing_scope": null,
+    "status": "unspecified rules must be supplied by the reproducer"
+  },
+  "partition": {
+    "base_weight": 1.0,
+    "base_weight_status": "normalization; the manuscript leaves W_base unspecified",
+    "gamma": 1.0,
+    "seed": null
+  },
+  "embedding": {
+    "method": "TransE",
+    "dimension": null,
+    "fit_scope": null,
+    "out_of_vocabulary_policy": null,
+    "status": "must be specified by the reproducer"
+  },
+  "matching": {
+    "layers": 5,
+    "node_state_dim": 32,
+    "edge_state_dim": 16,
+    "selection_weight_lambda": 0.3,
+    "match_threshold": 0.4,
+    "relaxed_bernoulli_temperature": null
+  },
+  "reasoning": {
+    "top_k": 7,
+    "max_depth": 6,
+    "temperature": 0,
+    "top_p": 1,
+    "max_output_tokens": 1024
+  },
+  "gnn_training": {
+    "optimizer": "Adam",
+    "learning_rate": 0.0001,
+    "batch_size": 20,
+    "steps": 500000
+  },
+  "lora": {
+    "base_model": "Qwen2.5-14B",
+    "rank": 8,
+    "learning_rate": 0.0001,
+    "epochs": 5,
+    "target_modules": null
+  },
+  "instruction_data": {
+    "step_selection": 2788,
+    "coverage_determination": 1127,
+    "total": 3915,
+    "included_in_repository": false
+  }
+}

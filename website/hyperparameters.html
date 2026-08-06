@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AttackWeaver RQ4 hyperparameter sensitivity</title>
+  <style>
+    body { margin:0; color:#18222c; font:15px/1.55 Arial,sans-serif; } main { max-width:1040px; margin:auto; padding:26px; }
+    h2 { font:700 27px/1.2 Georgia,serif; } table { border-collapse:collapse; width:100%; margin:16px 0; }
+    th,td { border:1px solid #d8e0e6; padding:10px; text-align:left; } th { background:#f4f6f7; }
+    .note { border-left:4px solid #a95f2b; background:#fff8f1; padding:13px 15px; }
+  </style>
+</head>
+<body><main>
+  <h2>RQ4 · Hyperparameter sensitivity</h2>
+  <table><thead><tr><th>Parameter</th><th>Role</th><th>Fixed value</th></tr></thead><tbody>
+    <tr><td>Leiden resolution γ</td><td>community granularity</td><td>1.0</td></tr>
+    <tr><td>Evidence compactness λ</td><td>selector concentration</td><td>0.3</td></tr>
+    <tr><td>Matching threshold T</td><td>graph-pair decision</td><td>0.4</td></tr>
+    <tr><td>Maximum depth D</td><td>path expansion</td><td>6</td></tr>
+    <tr><td>Search width K</td><td>anchors/triples per step</td><td>7</td></tr>
+  </tbody></table>
+  <p class="note">Only the E3-Trace sensitivity figures shown on this project page are currently available. Their underlying numeric series, and curves for E5, OpTC, and ATLAS, are not present in the public repository and are therefore not fabricated here.</p>
+</main></body></html>
