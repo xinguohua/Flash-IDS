@@ -26,9 +26,6 @@
     .panel { padding:18px 20px; border:1px solid var(--line); border-radius:9px; }
     .panel.paper { background:var(--paper); border-left:4px solid var(--accent); }
     .panel ul { margin:.45rem 0 0; padding-left:20px; }
-    .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:24px; }
-    a.button { padding:10px 15px; border-radius:5px; background:var(--ink); color:#fff; text-decoration:none; font-weight:700; }
-    a.button.secondary { color:var(--ink); background:#fff; border:1px solid var(--ink); }
     code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.92em; }
     @media (max-width:800px) { .numbers,.pipeline { grid-template-columns:1fr 1fr; } .artifact { grid-template-columns:1fr; } }
     @media (max-width:510px) { main { padding:27px 18px 40px; } h1 { font-size:31px; } .numbers,.pipeline { grid-template-columns:1fr; } }
@@ -74,14 +71,8 @@
     </div>
   </section>
 
-  <div class="actions">
-    <a class="button" href="https://github.com/xinguohua/Flash-IDS" target="_blank" rel="noopener">Open source repository</a>
-    <a class="button secondary" href="https://github.com/xinguohua/Flash-IDS/blob/main/REPRODUCTION.md" target="_blank" rel="noopener">Run the full protocol</a>
-    <a class="button secondary" href="https://github.com/xinguohua/Flash-IDS/blob/main/ARTIFACTS.md" target="_blank" rel="noopener">Artifact inventory</a>
-    <a class="button secondary" href="https://sites.google.com/view/attackweaver/home/prompt-templates-for-threat-hunting" target="_blank" rel="noopener noreferrer">Prompt contracts</a>
-    <a class="button secondary" href="https://sites.google.com/view/attackweaver/hyperparameter-results" target="_blank" rel="noopener noreferrer">Paper results · RQ3–RQ7</a>
-    <a class="button secondary" href="https://sites.google.com/view/attackweaver/home/codeguide" target="_blank" rel="noopener noreferrer">Code and reproduction guide</a>
-  </div>
+  <!-- Resource navigation is rendered as native Google Sites buttons below
+       this embed so every link remains interactive outside the iframe. -->
 </main>
 </body>
 </html>
