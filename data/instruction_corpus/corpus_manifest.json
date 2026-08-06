@@ -47,9 +47,9 @@
   },
   "inputs": {
     "aptsdataset-scenario-summary.csv": {
-      "bytes": 61297,
+      "bytes": 61272,
       "records": 24,
-      "sha256": "d0b88f1f1a4520c0dfd896643437d6c063931ca6bc0ede73cf47f6e2ccdce343"
+      "sha256": "d28016199e0ae28a3e862b77196f7dd90f9b731cfa06a0cc781bb9f767192350"
     },
     "attack_path_coverage_determination.jsonl": {
       "bytes": 1586293,
@@ -67,14 +67,14 @@
       "sha256": "b44a65f878cc4c2cdfc182e3d5952175d45fa9bd831efccb7ec482736b99fe25"
     },
     "otrf-security-datasets-scenario-summary.csv": {
-      "bytes": 37173,
+      "bytes": 37059,
       "records": 113,
-      "sha256": "34896d9a1e57216b14bd6ffbf1b4d8b79b14ace19d0559999b9fef8b676dcab1"
+      "sha256": "b24bbfae8e71efe8393a02f77ff88c952a638c53e6e620b50b04ae22fa9055b5"
     },
     "splunk-attack-data-scenario-summary.csv": {
-      "bytes": 275141,
+      "bytes": 273809,
       "records": 1331,
-      "sha256": "f8fa0ddb1a358fe59f92bbce472a1197bf88fe6282bf4686e572589139b7acca"
+      "sha256": "9bfedb2c9a10e688762109f284975d82f53761b832b298aa85f0ba67bf3511b0"
     }
   },
   "leakage_validation": {

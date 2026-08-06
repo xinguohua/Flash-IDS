@@ -35,7 +35,7 @@ DATA_FAMILIES = ("darpa_e3", "atlas", "darpa_e5", "optc")
 ANNOTATION_MANIFEST_PATH = "data/ground_truth/catalog/annotation_manifest.json"
 ANNOTATION_SOURCE_ROOT_PATH = "data/ground_truth/orthrus"
 ANNOTATION_CATALOG_SHA256 = (
-    "f54204ecabcb511404ff6a174add92085828983d56698909553428b1f247dcdf"
+    "d25f0a2b1fdb3229e2ef1d6c0f8ec1b461b92a5b506d92a154b43d1d78e29ab1"
 )
 
 QUERY_GRAPH_REQUIRED_PROVENANCE_FIELDS = (

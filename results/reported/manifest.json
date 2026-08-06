@@ -17,9 +17,9 @@
       "sha256": "342a79ac382ef6b3fd3be19d787f6b5625ce6fad76cc3bf5cf8041364d20b476"
     },
     "rq4/evidence_weight_e3_trace.csv": {
-      "bytes": 361,
+      "bytes": 355,
       "records": 5,
-      "sha256": "d38b2772d2cd14711c11bf32ec9e905662a950cb4bbc214158984b5c82bd7eb2"
+      "sha256": "61d1555e2ae2e668317b691d84553bf7670485d1c64b81e2cd2a85f0a9fac452"
     },
     "rq4/figures/hyperparameters_e3_trace.pdf": {
       "bytes": 37166,
@@ -30,24 +30,24 @@
       "sha256": "40638d5877886860fc61ecb269cca7ee5ee4a45584b94adb48f68d047a791fee"
     },
     "rq4/matching_threshold_e3_trace.csv": {
-      "bytes": 361,
+      "bytes": 355,
       "records": 5,
-      "sha256": "8588c315fdef263aec43864053956abde69dd21a86d3085353da66e80b1fdb1c"
+      "sha256": "83f9e7aa1f7e5b079402cc60ea782a05bee437cef2e1485790287ca34e17725a"
     },
     "rq4/search_depth_e3_trace.csv": {
-      "bytes": 212,
+      "bytes": 206,
       "records": 5,
-      "sha256": "313480f352a88af8d122f013f18fbbb7f23e7e9a3f41bf7573863692a21788c2"
+      "sha256": "e6fbec8f9184bc29aa8d8038ea4993c476fe80689b3c4e7b40f2af1ec902ea44"
     },
     "rq4/search_width_e3_trace.csv": {
-      "bytes": 212,
+      "bytes": 206,
       "records": 5,
-      "sha256": "216fd2b740cf2fd415f626ef2b5a522c7314b7171194198bf5a8db1bdefdcc95"
+      "sha256": "59e60f3cbc20ac780682299fcf986d0ba3e8b73c122cc22cd9a0bcede31aa4ae"
     },
     "rq4/subgraph_size_e3_trace.csv": {
-      "bytes": 362,
+      "bytes": 356,
       "records": 5,
-      "sha256": "76f1bcec299993d0b26caa00ec635676dbedfef8f7e408fe073e3bdbbe8f7598"
+      "sha256": "1514a9fd3136f574f970a55b202576f5e55ca57bb298dceae66cc5b4a0d46508"
     },
     "rq5/figures/scalability_memory.pdf": {
       "bytes": 51383,

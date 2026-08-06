@@ -4,7 +4,7 @@
   "annotation_catalog": {
     "manifest_path": "data/ground_truth/catalog/annotation_manifest.json",
     "source_root_path": "data/ground_truth/orthrus",
-    "catalog_sha256": "f54204ecabcb511404ff6a174add92085828983d56698909553428b1f247dcdf"
+    "catalog_sha256": "d25f0a2b1fdb3229e2ef1d6c0f8ec1b461b92a5b506d92a154b43d1d78e29ab1"
   },
   "scenario_count": 26,
   "scenarios": [
@@ -392,7 +392,7 @@
       "direct_csv": {
         "annotation_scenario_id": "atlasv2_h1/node_h1_s1",
         "relative_path": "atlasv2_h1/node_h1_s1.csv",
-        "source_sha256": "07ffffe43d082071deca309c30f12e02a6f5ea7abe6a5d34b15e81f6ee9238f1"
+        "source_sha256": "1accb61bab1a718a69dd4a6e8f5b2d3c1f34ba5de79091667ca4b6db2c126a5c"
       },
       "reviewed_subscenario_projection": null
     },
@@ -406,7 +406,7 @@
       "direct_csv": {
         "annotation_scenario_id": "atlasv2_h1/node_h1_s2",
         "relative_path": "atlasv2_h1/node_h1_s2.csv",
-        "source_sha256": "31a989a4edfe9b54f670faa0041a90e5fd4ea7837f35a56316f3a958a50ee0da"
+        "source_sha256": "ddf5f4e4754d1cb5edf1bc9d32af6fc4eaa7a5131aaaa2bfec002aa5e98c4f51"
       },
       "reviewed_subscenario_projection": null
     },
@@ -420,7 +420,7 @@
       "direct_csv": {
         "annotation_scenario_id": "atlasv2_h1/node_h1_s3",
         "relative_path": "atlasv2_h1/node_h1_s3.csv",
-        "source_sha256": "105e8cde9f9f96b176febe9a0c7a09090713c5f44ef295403993cc8c41277d00"
+        "source_sha256": "b4871427fd8f6446ec46e937e671f5ed6ce199f63b787a29f219c31793644d7c"
       },
       "reviewed_subscenario_projection": null
     },
@@ -434,7 +434,7 @@
       "direct_csv": {
         "annotation_scenario_id": "atlasv2_h1/node_h1_s4",
         "relative_path": "atlasv2_h1/node_h1_s4.csv",
-        "source_sha256": "f2f02a1dc5bdb9c28256510ad36d363f7b5b495d1ab699cb893700f6ca6fe11b"
+        "source_sha256": "557a0034036c5b510d651192b7cf0e272bcd00fa08daa8b0b01ed8713e5b8170"
       },
       "reviewed_subscenario_projection": null
     },
@@ -448,7 +448,7 @@
       "direct_csv": {
         "annotation_scenario_id": "atlasv2_h1/node_h1_m1",
         "relative_path": "atlasv2_h1/node_h1_m1.csv",
-        "source_sha256": "38de49289d85adfe488fce1d56fbd542d4406088a88fe935b5367c2579b8dd4f"
+        "source_sha256": "5afdb8e45ad135c860bc05f2a08e6229e4202714e0cce5328d23a6a9541699bc"
       },
       "reviewed_subscenario_projection": null
     },
@@ -462,7 +462,7 @@
       "direct_csv": {
         "annotation_scenario_id": "atlasv2_h1/node_h1_m2",
         "relative_path": "atlasv2_h1/node_h1_m2.csv",
-        "source_sha256": "f3890d0d2b9c93285c5b2aa6f8374e0f7038cdc5aa664c86685cf2ee797a6774"
+        "source_sha256": "869ad7302800f2f3a6474bbba10c3abed14b7ba4500b64808b04401ffa35e280"
       },
       "reviewed_subscenario_projection": null
     },
@@ -476,7 +476,7 @@
       "direct_csv": {
         "annotation_scenario_id": "atlasv2_h1/node_h1_m3",
         "relative_path": "atlasv2_h1/node_h1_m3.csv",
-        "source_sha256": "4c92dde0678d153d950113918a5133c563c34bc3f5aa36edde17f4223c8b2738"
+        "source_sha256": "e96df8e902b9eab9cb344717f29919ae5ab80e870f41db751c7c1f9365772b94"
       },
       "reviewed_subscenario_projection": null
     },
@@ -490,7 +490,7 @@
       "direct_csv": {
         "annotation_scenario_id": "atlasv2_h1/node_h1_m4",
         "relative_path": "atlasv2_h1/node_h1_m4.csv",
-        "source_sha256": "f6bbab6b66873892367193928d918b2d114802ae1be559419ad0ef686bd6c484"
+        "source_sha256": "231425273342b78d7aa2a4ca1b732c28d6192f5c86d84117503b1fac14cb0443"
       },
       "reviewed_subscenario_projection": null
     },
@@ -504,7 +504,7 @@
       "direct_csv": {
         "annotation_scenario_id": "atlasv2_h1/node_h1_m5",
         "relative_path": "atlasv2_h1/node_h1_m5.csv",
-        "source_sha256": "15ec39f436e2bd9f200615c6e1e254bb79bde94744664aa95a524e84997d370b"
+        "source_sha256": "7b08a5813694ab978b5b003e8f7a31e0e63d239c262540f5b5230f809474c821"
       },
       "reviewed_subscenario_projection": null
     },
@@ -518,7 +518,7 @@
       "direct_csv": {
         "annotation_scenario_id": "atlasv2_h1/node_h1_m6",
         "relative_path": "atlasv2_h1/node_h1_m6.csv",
-        "source_sha256": "473bd378f65377c0504cae4933c7e86a3eba9f888811d222e0fdf7c447ee1ed4"
+        "source_sha256": "80b75ea6af576639d4ce2fcfef498839a3e3b80ab3b0515ed185f05511549520"
       },
       "reviewed_subscenario_projection": null
     },
@@ -756,5 +756,5 @@
       "reviewed_subscenario_projection": null
     }
   ],
-  "registry_sha256": "05d1f1f9f31f38d9cb302faad146890c9943b03f92ac1e57d2ac0a38c31bd2d4"
+  "registry_sha256": "b631412c7d506db4642ad387043a06324cd9dafe79ed6fee0dae1e52afedb7a0"
 }

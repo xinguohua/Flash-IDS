@@ -92,8 +92,8 @@ three independent reviewer digests before ground-truth materialization.
 
 | Artifact identity | Value |
 |---|---|
-| scenario registry canonical SHA-256 | `05d1f1f9f31f38d9cb302faad146890c9943b03f92ac1e57d2ac0a38c31bd2d4` |
-| annotation catalog canonical SHA-256 | `f54204ecabcb511404ff6a174add92085828983d56698909553428b1f247dcdf` |
+| scenario registry canonical SHA-256 | `b631412c7d506db4642ad387043a06324cd9dafe79ed6fee0dae1e52afedb7a0` |
+| annotation catalog canonical SHA-256 | `d25f0a2b1fdb3229e2ef1d6c0f8ec1b461b92a5b506d92a154b43d1d78e29ab1` |
 | source annotation files | 51 |
 | evaluation-ready annotation files | 50 |
 | unique annotated node references | 6,221 |
@@ -152,13 +152,13 @@ metrics, entrypoint, schema, and all fixed input hashes.
 Current canonical plan SHA-256:
 
 ```text
-0a1d828772d6020a05547560b4c27441f38898de6c0b5d040051c578a7e15ea0
+50547dbdd2143c629846a7dbbcc2cc881f6054f2044c88b8d1c4ba507cc92026
 ```
 
 Current 28-node reproduction-workflow template SHA-256:
 
 ```text
-80a82f07d5ad425381483bd4f50cd95e1f9530f891b92c4f9d6940c7742d9d0f
+727cef0008cc06534f480b9251fe2e9270afa7bfc2390e9f9d7087431e7083e0
 ```
 
 ```bash
