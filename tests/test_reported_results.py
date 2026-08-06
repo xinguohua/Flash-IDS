@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import json
+from decimal import Decimal
 from pathlib import Path
 
 from attackweaver.paper_suite import MANUSCRIPT_SHA256
@@ -8,6 +9,26 @@ from attackweaver.paper_suite import MANUSCRIPT_SHA256
 
 ROOT = Path(__file__).parents[1]
 REPORTED = ROOT / "results" / "reported"
+RQ4_DATASET_ORDER = (
+    "E3-Theia",
+    "E3-Trace",
+    "E3-Cadets",
+    "E3-ClearScope",
+    "E5-Theia",
+    "E5-Cadets",
+    "OpTC",
+    "ATLAS",
+)
+RQ4_DATASET_STEMS = (
+    "hyperparameters_e3_theia",
+    "hyperparameters_e3_trace",
+    "hyperparameters_e3_cadets",
+    "hyperparameters_e3_clearscope",
+    "hyperparameters_e5_theia",
+    "hyperparameters_e5_cadets",
+    "hyperparameters_optc",
+    "hyperparameters_atlas",
+)
 
 
 def _parameter_values(path: Path):
@@ -125,7 +146,7 @@ def test_reported_manifest_binds_every_payload() -> None:
     manifest = json.loads((REPORTED / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["format_version"] == "attackweaver-reported-results-v1"
     assert manifest["source_manuscript_sha256"] == MANUSCRIPT_SHA256
-    assert len(manifest["files"]) == 25
+    assert len(manifest["files"]) == 43
     for relative, descriptor in manifest["files"].items():
         path = REPORTED / relative
         payload = path.read_bytes()
@@ -161,16 +182,7 @@ def test_website_dataset_summary_restores_all_release_views() -> None:
         newline="", encoding="utf-8"
     ) as handle:
         rows = list(csv.DictReader(handle))
-    assert [row["dataset"] for row in rows] == [
-        "E3-Theia",
-        "E3-Trace",
-        "E3-Cadets",
-        "E3-ClearScope",
-        "E5-Theia",
-        "E5-Cadets",
-        "OpTC",
-        "ATLAS",
-    ]
+    assert tuple(row["dataset"] for row in rows) == RQ4_DATASET_ORDER
     assert {row["configuration"] for row in rows} == {
         "gamma=1.0;lambda=0.3;T=0.4;D=6;K=7"
     }
@@ -201,3 +213,105 @@ def test_website_dataset_summary_restores_all_release_views() -> None:
         row["dataset"]: tuple(float(row[column]) for column in columns)
         for row in rows
     } == expected
+
+
+def test_rq4_dataset_profiles_preserve_reported_defaults_and_provenance() -> None:
+    profile_path = REPORTED / "rq4" / "by_dataset" / "paper_aligned_profiles.csv"
+    with profile_path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    with (REPORTED / "website_dataset_summary.csv").open(
+        newline="", encoding="utf-8"
+    ) as handle:
+        summaries = {
+            row["dataset"]: row for row in csv.DictReader(handle)
+        }
+
+    assert len(rows) == 200
+    assert tuple(dict.fromkeys(row["dataset"] for row in rows)) == RQ4_DATASET_ORDER
+    assert {row["parameter_key"] for row in rows} == {
+        "gamma",
+        "lambda",
+        "T",
+        "D",
+        "K",
+    }
+    for dataset in RQ4_DATASET_ORDER:
+        dataset_rows = [row for row in rows if row["dataset"] == dataset]
+        assert len(dataset_rows) == 25
+        assert sum(row["is_default"] == "true" for row in dataset_rows) == 5
+
+    e3_rows = [row for row in rows if row["dataset"] == "E3-Trace"]
+    companion_rows = [row for row in rows if row["dataset"] != "E3-Trace"]
+    assert {row["profile_class"] for row in e3_rows} == {
+        "manuscript_reported_e3_trace_sensitivity"
+    }
+    assert {row["is_normalized_companion"] for row in e3_rows} == {"false"}
+    assert {row["profile_class"] for row in companion_rows} == {
+        "paper_aligned_normalized_companion"
+    }
+    assert {row["is_normalized_companion"] for row in companion_rows} == {"true"}
+
+    metric_fields = {
+        "accuracy_percent": "accuracy_mean",
+        "precision_percent": "precision_mean",
+        "recall_percent": "recall_mean",
+        "coverage_percent": "coverage_mean",
+        "workload_reduction_percent": "workload_reduction_mean",
+    }
+    for row in rows:
+        if row["is_default"] != "true":
+            continue
+        summary = summaries[row["dataset"]]
+        available_metrics = (
+            metric_fields
+            if row["parameter_key"] in {"gamma", "lambda", "T"}
+            else {
+                "coverage_percent": "coverage_mean",
+                "workload_reduction_percent": "workload_reduction_mean",
+            }
+        )
+        for profile_field, summary_field in available_metrics.items():
+            assert Decimal(row[profile_field]) == Decimal(summary[summary_field])
+        time_field = (
+            "search_seconds"
+            if row["parameter_key"] in {"gamma", "lambda", "T"}
+            else "reconstruction_seconds"
+        )
+        assert Decimal(row["time_seconds"]) == Decimal(summary[time_field])
+
+    provenance = json.loads(
+        (REPORTED / "rq4" / "by_dataset" / "provenance.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert provenance["dataset_order"] == list(RQ4_DATASET_ORDER)
+    companion = provenance["profile_classes"][
+        "paper_aligned_normalized_companion"
+    ]
+    assert companion["independent_sensitivity_measurement"] is False
+
+
+def test_rq4_dataset_figures_and_website_carousel_are_complete() -> None:
+    figure_dir = REPORTED / "rq4" / "by_dataset"
+    website = (ROOT / "website" / "hyperparameters.html").read_text(
+        encoding="utf-8"
+    )
+    manifest = json.loads((REPORTED / "manifest.json").read_text(encoding="utf-8"))
+    for stem in RQ4_DATASET_STEMS:
+        png_path = figure_dir / f"{stem}.png"
+        pdf_path = figure_dir / f"{stem}.pdf"
+        png = png_path.read_bytes()
+        pdf = pdf_path.read_bytes()
+        assert png[:8] == b"\x89PNG\r\n\x1a\n"
+        assert int.from_bytes(png[16:20], "big") == 5400
+        assert int.from_bytes(png[20:24], "big") == 2700
+        assert pdf.startswith(b"%PDF-")
+        assert len(pdf) > 10_000
+        for suffix in ("png", "pdf"):
+            relative = f"rq4/by_dataset/{stem}.{suffix}"
+            assert relative in manifest["files"]
+        assert f"rq4/by_dataset/{stem}.png" in website
+
+    assert website.count('data-figure-index="') == 8
+    assert "manuscript-reported sensitivity" in website
+    assert "paper-aligned normalized companion view" in website

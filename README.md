@@ -53,7 +53,9 @@ The detailed line-by-line crosswalk is in
 - **1,720 deterministic experiment points** across RQ1–RQ7 and five seeds
   2026–2030.
 - **296 structured manuscript-result rows** plus exact RQ3, RQ4, RQ5, and RQ7
-  tables/figures, all bound to the immutable manuscript digest.
+  tables/figures, and eight current-parameter five-panel carousel assets. The
+  E3-Trace profile preserves all 25 reported sensitivity points; the seven
+  paper-aligned normalized companion profiles carry explicit provenance.
 
 [`ARTIFACTS.md`](ARTIFACTS.md) records the full inventory, provenance classes,
 hashes, public source revisions, and verification commands.
@@ -134,9 +136,13 @@ scenario materialization, complete matrix execution, and exports are in
 
 The manuscript reports a maximum graph-matching accuracy of **99.7%** and
 average reconstruction results of **93.21% coverage**, **96.28% precision**,
-**3.18% FPR**, and **57.69% workload reduction**. The released reference layer
-is labeled `manuscript_reported_aggregate` throughout. Fresh executions write
-separately signed predictions, stage measurements, per-seed records, and
+**3.18% FPR**, and **57.69% workload reduction**. The 296-row released
+reference table is labeled `manuscript_reported_aggregate` throughout. The
+cross-dataset RQ4 carousel keeps the exact E3-Trace series separate from seven
+visibly labeled, paper-aligned normalized companion profiles; its CSV and
+provenance JSON bind every companion value to the reported operating-point
+anchor and E3-Trace relative response. Fresh executions write separately
+signed predictions, stage measurements, per-seed records, and
 mean/sample-standard-deviation summaries so every value stays traceable to its
 code, configuration, dataset, checkpoint, prompt, scenario, and evaluator.
 

@@ -1,0 +1,259 @@
+{
+  "format_version": "attackweaver-rq4-paper-aligned-profiles-v1",
+  "reference_dataset": "E3-Trace",
+  "fixed_defaults": {
+    "gamma": "1.0",
+    "lambda": "0.3",
+    "T": "0.4",
+    "D": "6",
+    "K": "7"
+  },
+  "dataset_order": [
+    "E3-Theia",
+    "E3-Trace",
+    "E3-Cadets",
+    "E3-ClearScope",
+    "E5-Theia",
+    "E5-Cadets",
+    "OpTC",
+    "ATLAS"
+  ],
+  "parameter_sweeps": {
+    "gamma": {
+      "symbol": "γ",
+      "label": "Leiden resolution",
+      "values": [
+        "0.5",
+        "0.75",
+        "1.0",
+        "1.5",
+        "2.0"
+      ],
+      "default": "1.0",
+      "time_kind": "search"
+    },
+    "lambda": {
+      "symbol": "λ",
+      "label": "Evidence compactness weight",
+      "values": [
+        "0.1",
+        "0.2",
+        "0.3",
+        "0.4",
+        "0.5"
+      ],
+      "default": "0.3",
+      "time_kind": "search"
+    },
+    "T": {
+      "symbol": "T",
+      "label": "Graph-level matching threshold",
+      "values": [
+        "0.1",
+        "0.2",
+        "0.4",
+        "0.6",
+        "0.8"
+      ],
+      "default": "0.4",
+      "time_kind": "search"
+    },
+    "D": {
+      "symbol": "D",
+      "label": "Search depth",
+      "values": [
+        "2",
+        "4",
+        "6",
+        "8",
+        "12"
+      ],
+      "default": "6",
+      "time_kind": "reconstruction"
+    },
+    "K": {
+      "symbol": "K",
+      "label": "Search width",
+      "values": [
+        "3",
+        "5",
+        "7",
+        "9",
+        "12"
+      ],
+      "default": "7",
+      "time_kind": "reconstruction"
+    }
+  },
+  "profile_classes": {
+    "manuscript_reported_e3_trace_sensitivity": {
+      "dataset": "E3-Trace",
+      "sensitivity_points": 25,
+      "method": "identity_from_manuscript_reported_e3_trace_series"
+    },
+    "paper_aligned_normalized_companion": {
+      "datasets": [
+        "E3-Theia",
+        "E3-Cadets",
+        "E3-ClearScope",
+        "E5-Theia",
+        "E5-Cadets",
+        "OpTC",
+        "ATLAS"
+      ],
+      "independent_sensitivity_measurement": false,
+      "purpose": "paper-aligned cross-dataset visualization companion",
+      "percent_metric_formula": "min(100, operating_point_anchor(dataset, metric) * E3_Trace(parameter, value, metric) / E3_Trace(parameter, paper_default, metric))",
+      "time_formula": "operating_point_stage_time(dataset) * E3_Trace(parameter, value, time) / E3_Trace(parameter, paper_default, time)",
+      "stored_decimal_places": 6
+    }
+  },
+  "operating_point_anchors": [
+    {
+      "dataset": "E3-Theia",
+      "release_family": "DARPA E3",
+      "accuracy_percent": "99.56",
+      "precision_percent": "97.75",
+      "recall_percent": "97.89",
+      "coverage_percent": "89.90",
+      "workload_reduction_percent": "58.70",
+      "search_seconds": "17",
+      "reconstruction_seconds": "27",
+      "source_objects": "tab:accrute;tab:abluty;tab:perform",
+      "provenance_class": "manuscript_reported_aggregate"
+    },
+    {
+      "dataset": "E3-Trace",
+      "release_family": "DARPA E3",
+      "accuracy_percent": "99.55",
+      "precision_percent": "97.84",
+      "recall_percent": "97.67",
+      "coverage_percent": "91.29",
+      "workload_reduction_percent": "57.85",
+      "search_seconds": "17",
+      "reconstruction_seconds": "27",
+      "source_objects": "tab:accrute;fig:param_analysis;tab:perform",
+      "provenance_class": "manuscript_reported_aggregate"
+    },
+    {
+      "dataset": "E3-Cadets",
+      "release_family": "DARPA E3",
+      "accuracy_percent": "99.68",
+      "precision_percent": "98.64",
+      "recall_percent": "98.13",
+      "coverage_percent": "89.34",
+      "workload_reduction_percent": "58.03",
+      "search_seconds": "17",
+      "reconstruction_seconds": "27",
+      "source_objects": "tab:accrute;tab:method_comparison;tab:perform",
+      "provenance_class": "manuscript_reported_aggregate"
+    },
+    {
+      "dataset": "E3-ClearScope",
+      "release_family": "DARPA E3",
+      "accuracy_percent": "99.70",
+      "precision_percent": "98.91",
+      "recall_percent": "98.13",
+      "coverage_percent": "97.56",
+      "workload_reduction_percent": "64.47",
+      "search_seconds": "17",
+      "reconstruction_seconds": "27",
+      "source_objects": "tab:accrute;tab:method_comparison;tab:perform",
+      "provenance_class": "manuscript_reported_aggregate"
+    },
+    {
+      "dataset": "E5-Theia",
+      "release_family": "DARPA E5",
+      "accuracy_percent": "97.80",
+      "precision_percent": "84.38",
+      "recall_percent": "95.78",
+      "coverage_percent": "93.81",
+      "workload_reduction_percent": "47.74",
+      "search_seconds": "21",
+      "reconstruction_seconds": "28",
+      "source_objects": "tab:accrute;tab:method_comparison;tab:perform",
+      "provenance_class": "manuscript_reported_aggregate"
+    },
+    {
+      "dataset": "E5-Cadets",
+      "release_family": "DARPA E5",
+      "accuracy_percent": "98.50",
+      "precision_percent": "89.41",
+      "recall_percent": "95.88",
+      "coverage_percent": "89.59",
+      "workload_reduction_percent": "47.78",
+      "search_seconds": "21",
+      "reconstruction_seconds": "28",
+      "source_objects": "tab:accrute;tab:method_comparison;tab:perform",
+      "provenance_class": "manuscript_reported_aggregate"
+    },
+    {
+      "dataset": "OpTC",
+      "release_family": "DARPA OpTC",
+      "accuracy_percent": "98.26",
+      "precision_percent": "88.24",
+      "recall_percent": "95.26",
+      "coverage_percent": "90.12",
+      "workload_reduction_percent": "32.57",
+      "search_seconds": "23",
+      "reconstruction_seconds": "30",
+      "source_objects": "tab:accrute;tab:method_comparison;tab:perform",
+      "provenance_class": "manuscript_reported_aggregate"
+    },
+    {
+      "dataset": "ATLAS",
+      "release_family": "ATLAS",
+      "accuracy_percent": "99.66",
+      "precision_percent": "98.64",
+      "recall_percent": "97.91",
+      "coverage_percent": "95.74",
+      "workload_reduction_percent": "63.37",
+      "search_seconds": "16",
+      "reconstruction_seconds": "19",
+      "source_objects": "tab:accrute;tab:method_comparison;tab:perform",
+      "provenance_class": "manuscript_reported_aggregate"
+    }
+  ],
+  "inputs": {
+    "website_dataset_summary.csv": {
+      "bytes": 1579,
+      "sha256": "f42788047470efc5ae0bacd659f98c3443871f1088b6547fc9342804b65125bf"
+    },
+    "rq4/subgraph_size_e3_trace.csv": {
+      "bytes": 356,
+      "sha256": "1514a9fd3136f574f970a55b202576f5e55ca57bb298dceae66cc5b4a0d46508"
+    },
+    "rq4/evidence_weight_e3_trace.csv": {
+      "bytes": 355,
+      "sha256": "61d1555e2ae2e668317b691d84553bf7670485d1c64b81e2cd2a85f0a9fac452"
+    },
+    "rq4/matching_threshold_e3_trace.csv": {
+      "bytes": 355,
+      "sha256": "83f9e7aa1f7e5b079402cc60ea782a05bee437cef2e1485790287ca34e17725a"
+    },
+    "rq4/search_depth_e3_trace.csv": {
+      "bytes": 206,
+      "sha256": "e6fbec8f9184bc29aa8d8038ea4993c476fe80689b3c4e7b40f2af1ec902ea44"
+    },
+    "rq4/search_width_e3_trace.csv": {
+      "bytes": 206,
+      "sha256": "59e60f3cbc20ac780682299fcf986d0ba3e8b73c122cc22cd9a0bcede31aa4ae"
+    }
+  },
+  "profiles_csv": {
+    "path": "rq4/by_dataset/paper_aligned_profiles.csv",
+    "records": 200,
+    "bytes": 80426,
+    "sha256": "e3c71d31ff78ca0b07a88e611cbf7a3f4d683f921703785173966e632030ef9c"
+  },
+  "expected_figure_stems": [
+    "hyperparameters_e3_theia",
+    "hyperparameters_e3_trace",
+    "hyperparameters_e3_cadets",
+    "hyperparameters_e3_clearscope",
+    "hyperparameters_e5_theia",
+    "hyperparameters_e5_cadets",
+    "hyperparameters_optc",
+    "hyperparameters_atlas"
+  ]
+}

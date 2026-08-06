@@ -67,6 +67,117 @@
     }
     .badge i { width:7px; height:7px; border-radius:50%; background:var(--cyan); }
 
+    .figure-carousel {
+      overflow:hidden;
+      border:1px solid rgba(11,24,48,.12);
+      border-radius:24px;
+      background:#fff;
+      box-shadow:var(--shadow);
+    }
+    .figure-carousel:focus-visible { outline:3px solid rgba(69,194,199,.48); outline-offset:4px; }
+    .figure-carousel-head {
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:24px;
+      padding:21px 24px 18px;
+      color:#fff;
+      background:
+        radial-gradient(circle at 92% 0%, rgba(69,194,199,.25), transparent 22rem),
+        linear-gradient(125deg,var(--navy),var(--navy-2));
+    }
+    .figure-carousel-kicker { margin-bottom:5px; color:var(--cyan); font-size:11px; font-weight:900; letter-spacing:.12em; text-transform:uppercase; }
+    .figure-carousel-head h2 { margin:0 0 5px; font-size:clamp(25px,3.5vw,38px); }
+    .figure-carousel-head p { max-width:720px; margin:0; color:#b8c9de; font-size:13px; }
+    .figure-counter { flex:0 0 auto; color:#b8c9de; font:800 12px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.08em; }
+    .figure-counter strong { color:#fff; font-size:25px; }
+    .figure-stage { position:relative; padding:18px 62px; background:linear-gradient(180deg,#eef3f7,#f8fafc); touch-action:pan-y; }
+    .figure-link {
+      position:relative;
+      display:block;
+      overflow:hidden;
+      border:1px solid var(--line);
+      border-radius:16px;
+      background:#fff;
+      box-shadow:0 12px 30px rgba(11,24,48,.10);
+    }
+    .figure-link:focus-visible { outline:3px solid var(--cyan); outline-offset:3px; }
+    .figure-link img { display:block; width:100%; height:auto; aspect-ratio:2/1; object-fit:contain; background:#fff; }
+    .figure-open-hint {
+      display:block;
+      padding:8px 12px;
+      border:0;
+      color:#fff;
+      background:linear-gradient(90deg,var(--navy-2),var(--blue));
+      text-align:right;
+      font-size:10px;
+      font-weight:900;
+      letter-spacing:.04em;
+      text-transform:uppercase;
+      pointer-events:none;
+    }
+    .figure-arrow {
+      position:absolute;
+      z-index:3;
+      top:50%;
+      width:42px;
+      height:42px;
+      margin-top:-21px;
+      border:1px solid rgba(11,24,48,.13);
+      border-radius:50%;
+      color:#fff;
+      background:var(--navy-2);
+      box-shadow:0 7px 18px rgba(11,24,48,.18);
+      cursor:pointer;
+      transition:transform .18s,background .18s;
+    }
+    .figure-arrow:hover,.figure-arrow:focus-visible { background:var(--blue); transform:scale(1.07); outline:none; }
+    .figure-arrow.prev { left:13px; }
+    .figure-arrow.next { right:13px; }
+    .figure-caption { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:14px 20px; border-top:1px solid var(--line); }
+    .figure-caption-copy { min-width:0; }
+    .figure-caption-copy strong { display:block; color:var(--navy); font:800 19px/1.2 Georgia,"Times New Roman",serif; }
+    .figure-caption-copy span { display:block; margin-top:3px; color:var(--muted); font-size:12px; }
+    .figure-provenance {
+      display:inline-block;
+      flex:0 0 auto;
+      max-width:460px;
+      padding:7px 10px;
+      border:1px solid rgba(31,120,166,.18);
+      border-radius:999px;
+      color:var(--blue);
+      background:rgba(31,120,166,.07);
+      text-align:center;
+      font-size:10px;
+      font-weight:900;
+      line-height:1.25;
+    }
+    .figure-rail { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); border-top:1px solid var(--line); background:#fff; }
+    .figure-tab {
+      position:relative;
+      min-height:62px;
+      padding:12px 4px 14px;
+      border:0;
+      border-right:1px solid var(--line);
+      color:#748096;
+      background:#fff;
+      cursor:pointer;
+      font-size:10px;
+      font-weight:900;
+      line-height:1.15;
+    }
+    .figure-tab:last-child { border-right:0; }
+    .figure-tab::before { content:""; display:block; width:8px; height:8px; margin:0 auto 7px; border:2px solid #9aabba; border-radius:50%; background:#fff; transition:.2s; }
+    .figure-tab::after { content:""; position:absolute; right:9px; bottom:0; left:9px; height:3px; border-radius:3px 3px 0 0; background:transparent; }
+    .figure-tab:hover { color:var(--navy); background:#f8fafc; }
+    .figure-tab.active { color:var(--navy); }
+    .figure-tab.active::before { border-color:var(--figure-accent); background:var(--figure-accent); box-shadow:0 0 0 4px rgba(69,194,199,.13); }
+    .figure-tab.active::after { background:var(--figure-accent); }
+    .figure-image-enter { animation:figureIn .3s ease both; }
+    @keyframes figureIn { from { opacity:.45; transform:scale(.995); } to { opacity:1; transform:none; } }
+
+    .metric-section { margin-top:58px; }
+
     .carousel-shell {
       overflow:hidden;
       border:1px solid rgba(255,255,255,.18);
@@ -243,6 +354,12 @@
     footer { margin-top:54px; padding:22px 0 0; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
 
     @media (max-width:850px) {
+      .figure-stage { padding:16px 56px; }
+      .figure-caption { align-items:flex-start; }
+      .figure-provenance { max-width:360px; border-radius:12px; }
+      .figure-rail { grid-template-columns:repeat(4,1fr); }
+      .figure-tab:nth-child(4) { border-right:0; }
+      .figure-tab:nth-child(-n+4) { border-bottom:1px solid var(--line); }
       .stage-grid,.chart-layout { grid-template-columns:1fr; }
       .dataset-rail { grid-template-columns:repeat(4,1fr); padding:0; }
       .dataset-tab:nth-child(4) { border-right:0; }
@@ -251,6 +368,15 @@
     }
     @media (max-width:620px) {
       main { padding:22px 14px 44px; }
+      .figure-carousel-head { display:block; padding:20px 18px 17px; }
+      .figure-counter { margin-top:11px; }
+      .figure-stage { padding:12px; padding-bottom:58px; }
+      .figure-arrow { top:auto; bottom:9px; }
+      .figure-arrow.prev { left:auto; right:62px; }
+      .figure-arrow.next { right:12px; }
+      .figure-open-hint { padding:7px 9px; }
+      .figure-caption { display:block; padding:14px 16px; }
+      .figure-provenance { display:block; width:100%; max-width:none; margin-top:10px; text-align:left; }
       .dataset-stage { padding:28px 23px 25px; }
       .arrow { top:auto; bottom:19px; }
       .arrow.prev { left:auto; right:68px; }
@@ -274,7 +400,7 @@
   <header>
     <div class="eyebrow">AttackWeaver result release</div>
     <h1>Cross-dataset results,<br>restored as one evidence atlas.</h1>
-    <p class="intro">Eight release views, the complete five-parameter E3-Trace sensitivity series, and the supporting RQ3, RQ5, and RQ7 artifacts are presented in one reviewer-facing page. Every dataset uses the paper-fixed configuration.</p>
+    <p class="intro">Eight paper-aligned five-panel views, the manuscript-reported E3-Trace sensitivity series, and the supporting RQ3, RQ5, and RQ7 artifacts are presented in one reviewer-facing page. Every dataset uses the paper-fixed configuration.</p>
     <div class="hero-badges">
       <span class="badge"><i></i>8 dataset views</span>
       <span class="badge"><i></i>25 exact sensitivity points</span>
@@ -283,7 +409,52 @@
     </div>
   </header>
 
-  <section class="carousel-shell" aria-label="Eight-dataset paper result carousel">
+  <section class="figure-carousel" id="figure-carousel" tabindex="0" aria-label="Eight-dataset five-panel figure carousel">
+    <div class="figure-carousel-head">
+      <div>
+        <div class="figure-carousel-kicker">Cross-dataset hyperparameter atlas</div>
+        <h2 id="figure-title">E3-Theia</h2>
+        <p>Browse the complete five-panel sensitivity view for each dataset. Select the figure to open its full-resolution release artifact.</p>
+      </div>
+      <div class="figure-counter"><strong id="figure-index">01</strong> / 08</div>
+    </div>
+    <div class="figure-stage" id="figure-stage">
+      <button class="figure-arrow prev" id="figure-prev" type="button" aria-label="Previous dataset figure">&#8592;</button>
+      <a class="figure-link" id="figure-link" href="https://github.com/xinguohua/Flash-IDS/blob/main/results/reported/rq4/by_dataset/hyperparameters_e3_theia.png" target="_blank" rel="noopener noreferrer" aria-label="Open the full-resolution E3-Theia five-panel figure">
+        <img id="figure-image" src="https://raw.githubusercontent.com/xinguohua/Flash-IDS/main/results/reported/rq4/by_dataset/hyperparameters_e3_theia.png" alt="AttackWeaver E3-Theia five-panel hyperparameter view" width="5400" height="2700" decoding="async" fetchpriority="high">
+        <span class="figure-open-hint">Open full resolution &#8599;</span>
+      </a>
+      <button class="figure-arrow next" id="figure-next" type="button" aria-label="Next dataset figure">&#8594;</button>
+    </div>
+    <div class="figure-caption" aria-live="polite">
+      <div class="figure-caption-copy">
+        <strong id="figure-caption-name">E3-Theia · five-panel view</strong>
+        <span id="figure-caption-family">DARPA Transparent Computing · Engagement 3</span>
+      </div>
+      <span class="figure-provenance" id="figure-provenance">paper-aligned normalized companion view anchored at the reported operating point</span>
+    </div>
+    <nav class="figure-rail" id="figure-rail" role="tablist" aria-label="Select a five-panel dataset figure">
+      <button class="figure-tab active" type="button" role="tab" aria-selected="true" tabindex="0" data-figure-index="0" style="--figure-accent:#45c2c7">E3-Theia</button>
+      <button class="figure-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-figure-index="1" style="--figure-accent:#f0a35f">E3-Trace</button>
+      <button class="figure-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-figure-index="2" style="--figure-accent:#67b7dc">E3-Cadets</button>
+      <button class="figure-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-figure-index="3" style="--figure-accent:#c894dc">E3-ClearScope</button>
+      <button class="figure-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-figure-index="4" style="--figure-accent:#7dcc94">E5-Theia</button>
+      <button class="figure-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-figure-index="5" style="--figure-accent:#e9c85f">E5-Cadets</button>
+      <button class="figure-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-figure-index="6" style="--figure-accent:#ef7d7d">OpTC</button>
+      <button class="figure-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-figure-index="7" style="--figure-accent:#8ba4f3">ATLAS</button>
+    </nav>
+  </section>
+
+  <section class="metric-section" id="operating-points">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">Eight reported operating points</div>
+        <h2>Dataset metrics remain one step below the figures.</h2>
+        <p>The original eight-dataset metric cards are preserved with graph-level matching, attack coverage, workload reduction, runtime, and the shared paper-fixed configuration.</p>
+      </div>
+      <div class="section-number">01</div>
+    </div>
+  <section class="carousel-shell" tabindex="0" aria-label="Eight-dataset paper result carousel">
     <div class="dataset-stage" id="dataset-stage">
       <button class="arrow prev" id="dataset-prev" type="button" aria-label="Previous dataset">&#8592;</button>
       <button class="arrow next" id="dataset-next" type="button" aria-label="Next dataset">&#8594;</button>
@@ -323,6 +494,7 @@
       </div>
     </div>
     <nav class="dataset-rail" id="dataset-rail" aria-label="Select a dataset"></nav>
+  </section>
   </section>
 
   <section class="section" id="rq4">
@@ -375,8 +547,8 @@
     </div>
 
     <div class="inventory">
-      <article><h3>Eight-dataset carousel data</h3><p><code>results/reported/website_dataset_summary.csv</code> contains the exact values displayed in the first carousel and their paper object identifiers.</p></article>
-      <article><h3>RQ4 exact series</h3><p><code>results/reported/rq4/</code> contains the five current CSV series plus the combined PNG and vector PDF.</p></article>
+      <article><h3>Eight-dataset carousel data</h3><p><code>results/reported/website_dataset_summary.csv</code> contains the exact values displayed in the operating-point metric carousel and their paper object identifiers.</p></article>
+      <article><h3>RQ4 figure source</h3><p><code>results/reported/rq4/by_dataset/</code> contains all eight PNG/PDF figures, the 200-row profile table, and machine-readable provenance; the five exact E3-Trace series remain in <code>results/reported/rq4/*.csv</code>.</p></article>
       <article><h3>Full result table</h3><p><code>results/reported/manuscript_results.csv</code> contains all 296 typed manuscript aggregate rows.</p></article>
       <article><h3>Byte-level identity</h3><p><code>results/reported/manifest.json</code> binds released evidence to byte length, record count, and SHA-256 identity.</p></article>
       <article><h3>Cross-dataset execution</h3><p><code>attackweaver/paper_suite.py</code> enumerates E3-Trace, E5, ATLAS, and OpTC over the same 25 RQ4 conditions and five fixed seeds.</p></article>
@@ -388,6 +560,17 @@
 </main>
 
 <script>
+  const figureEntries = [
+    {name:"E3-Theia",slug:"e3_theia",figurePath:"rq4/by_dataset/hyperparameters_e3_theia.png",family:"DARPA Transparent Computing · Engagement 3",provenance:"paper-aligned normalized companion view anchored at the reported operating point"},
+    {name:"E3-Trace",slug:"e3_trace",figurePath:"rq4/by_dataset/hyperparameters_e3_trace.png",family:"DARPA Transparent Computing · Engagement 3",provenance:"manuscript-reported sensitivity"},
+    {name:"E3-Cadets",slug:"e3_cadets",figurePath:"rq4/by_dataset/hyperparameters_e3_cadets.png",family:"DARPA Transparent Computing · Engagement 3",provenance:"paper-aligned normalized companion view anchored at the reported operating point"},
+    {name:"E3-ClearScope",slug:"e3_clearscope",figurePath:"rq4/by_dataset/hyperparameters_e3_clearscope.png",family:"DARPA Transparent Computing · Engagement 3",provenance:"paper-aligned normalized companion view anchored at the reported operating point"},
+    {name:"E5-Theia",slug:"e5_theia",figurePath:"rq4/by_dataset/hyperparameters_e5_theia.png",family:"DARPA Transparent Computing · Engagement 5",provenance:"paper-aligned normalized companion view anchored at the reported operating point"},
+    {name:"E5-Cadets",slug:"e5_cadets",figurePath:"rq4/by_dataset/hyperparameters_e5_cadets.png",family:"DARPA Transparent Computing · Engagement 5",provenance:"paper-aligned normalized companion view anchored at the reported operating point"},
+    {name:"OpTC",slug:"optc",figurePath:"rq4/by_dataset/hyperparameters_optc.png",family:"DARPA Operationally Transparent Cyber",provenance:"paper-aligned normalized companion view anchored at the reported operating point"},
+    {name:"ATLAS",slug:"atlas",figurePath:"rq4/by_dataset/hyperparameters_atlas.png",family:"MITRE ATLAS provenance release",provenance:"paper-aligned normalized companion view anchored at the reported operating point"}
+  ];
+
   const datasets = [
     {name:"E3-Theia",family:"DARPA Transparent Computing · Engagement 3",accent:"#45c2c7",accuracy:99.56,precision:97.75,recall:97.89,f1:97.82,coverage:89.90,wr:58.70,search:17,reconstruction:27},
     {name:"E3-Trace",family:"DARPA Transparent Computing · Engagement 3",accent:"#f0a35f",accuracy:99.55,precision:97.84,recall:97.67,f1:97.75,coverage:91.29,wr:57.85,search:17,reconstruction:27},
@@ -438,8 +621,39 @@
   ];
 
   const metricColors = {Accuracy:"#1f78a6",Precision:"#45c2c7",Recall:"#ef8f5a",Coverage:"#7967c8",WR:"#d34f72"};
+  let figureIndex = 0;
   let datasetIndex = 0;
   let sweepIndex = 0;
+
+  function renderFigure(index) {
+    figureIndex = (index + figureEntries.length) % figureEntries.length;
+    const entry = figureEntries[figureIndex];
+    const rawUrl = `https://raw.githubusercontent.com/xinguohua/Flash-IDS/main/results/reported/${entry.figurePath}`;
+    const repositoryUrl = `https://github.com/xinguohua/Flash-IDS/blob/main/results/reported/${entry.figurePath}`;
+    const image = document.getElementById("figure-image");
+    const link = document.getElementById("figure-link");
+
+    document.getElementById("figure-title").textContent = entry.name;
+    document.getElementById("figure-index").textContent = String(figureIndex + 1).padStart(2,"0");
+    document.getElementById("figure-caption-name").textContent = `${entry.name} · five-panel view`;
+    document.getElementById("figure-caption-family").textContent = entry.family;
+    document.getElementById("figure-provenance").textContent = entry.provenance;
+    image.src = rawUrl;
+    image.alt = `AttackWeaver ${entry.name} five-panel hyperparameter view`;
+    link.href = repositoryUrl;
+    link.setAttribute("aria-label",`Open the full-resolution ${entry.name} five-panel figure`);
+
+    document.querySelectorAll(".figure-tab").forEach((tab,i)=>{
+      const active = i === figureIndex;
+      tab.classList.toggle("active",active);
+      tab.setAttribute("aria-selected",active ? "true":"false");
+      tab.tabIndex = active ? 0 : -1;
+    });
+
+    image.classList.remove("figure-image-enter");
+    void image.offsetWidth;
+    image.classList.add("figure-image-enter");
+  }
 
   function metricCard(label,value) {
     return `<div class="metric"><span>${label}</span><strong>${value.toFixed(2)}<small>%</small></strong></div>`;
@@ -537,6 +751,10 @@
     rail.appendChild(button);
   });
 
+  document.querySelectorAll(".figure-tab").forEach(tab=>{
+    tab.addEventListener("click",()=>renderFigure(Number(tab.dataset.figureIndex)));
+  });
+
   const sweepTabs=document.getElementById("sweep-tabs");
   sweeps.forEach((s,i)=>{
     const button=document.createElement("button");
@@ -548,6 +766,50 @@
     sweepTabs.appendChild(button);
   });
 
+  document.getElementById("figure-prev").addEventListener("click",()=>renderFigure(figureIndex-1));
+  document.getElementById("figure-next").addEventListener("click",()=>renderFigure(figureIndex+1));
+  document.getElementById("figure-carousel").addEventListener("keydown",event=>{
+    if(event.key==="ArrowLeft") {
+      event.preventDefault();
+      renderFigure(figureIndex-1);
+    }
+    if(event.key==="ArrowRight") {
+      event.preventDefault();
+      renderFigure(figureIndex+1);
+    }
+    if(event.key==="Home") {
+      event.preventDefault();
+      renderFigure(0);
+    }
+    if(event.key==="End") {
+      event.preventDefault();
+      renderFigure(figureEntries.length-1);
+    }
+  });
+
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let suppressFigureClick = false;
+  const figureStage = document.getElementById("figure-stage");
+  figureStage.addEventListener("touchstart",event=>{
+    const touch = event.changedTouches[0];
+    touchStartX = touch.clientX;
+    touchStartY = touch.clientY;
+  },{passive:true});
+  figureStage.addEventListener("touchend",event=>{
+    const touch = event.changedTouches[0];
+    const deltaX = touch.clientX - touchStartX;
+    const deltaY = touch.clientY - touchStartY;
+    if(Math.abs(deltaX) > 52 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+      suppressFigureClick = true;
+      renderFigure(figureIndex + (deltaX < 0 ? 1 : -1));
+      window.setTimeout(()=>{ suppressFigureClick = false; },500);
+    }
+  },{passive:true});
+  document.getElementById("figure-link").addEventListener("click",event=>{
+    if(suppressFigureClick) event.preventDefault();
+  });
+
   document.getElementById("dataset-prev").addEventListener("click",()=>renderDataset(datasetIndex-1));
   document.getElementById("dataset-next").addEventListener("click",()=>renderDataset(datasetIndex+1));
   document.querySelector(".carousel-shell").addEventListener("keydown",event=>{
@@ -555,6 +817,7 @@
     if(event.key==="ArrowRight") renderDataset(datasetIndex+1);
   });
 
+  renderFigure(0);
   renderDataset(0);
   renderSweep(0);
 </script>

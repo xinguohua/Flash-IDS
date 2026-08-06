@@ -58,6 +58,7 @@ artifact.
 | Complete 1,720-point plan | `attackweaver/paper_suite.py` | `attackweaver plan-paper-suite` | `tests/test_paper_suite.py` |
 | Resumable complete-suite execution | `attackweaver/paper_suite_runner.py` | `attackweaver run-paper-suite` | `tests/test_paper_suite_runner.py` |
 | Structured manuscript reference layer | `results/reported/` | manifest verification | `tests/test_reported_results.py` |
+| Eight-dataset RQ4 figure atlas | `scripts/build_rq4_by_dataset_profiles.py`, `scripts/plot_rq4_by_dataset_profiles.py`, `website/hyperparameters.html` | exact E3-Trace series plus explicitly normalized operating-point companions | `tests/test_reported_results.py` |
 
 ## Research questions
 
