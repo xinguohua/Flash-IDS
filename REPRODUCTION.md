@@ -539,8 +539,12 @@ gates before compute begins; then run the same specification to completion.
 
 `results/reported/` is the structured manuscript-reported reference layer:
 296 rows plus RQ3, RQ4, RQ5, and RQ7 source tables and figures. Its manifest
-binds every file to the manuscript SHA-256 and labels every numerical row
-`manuscript_reported_aggregate`.
+binds every file to the manuscript SHA-256. The master table and exact source
+views carry `manuscript_reported_aggregate`; the eight RQ4 carousel assets use
+file-level provenance, with E3-Trace preserving the exact 25 paper points and
+the other seven classified as paper-aligned normalized companions. Their input
+hashes, anchor formula, and `independent_sensitivity_measurement: false`
+declaration are recorded in `results/reported/rq4/by_dataset/provenance.json`.
 
 Regenerated execution writes to `run/` and retains a separate provenance class.
 This guarantees that paper reference values, fresh measurements, model

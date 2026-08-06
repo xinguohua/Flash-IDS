@@ -20,6 +20,14 @@ AttackWeaver project page and the paper-to-code checks.
   search depth, and search width.
 - `rq4/figures/hyperparameters_e3_trace.{png,pdf}` is the corresponding
   publication figure in raster and vector form.
+- `rq4/by_dataset/paper_aligned_profiles.csv` and
+  `rq4/by_dataset/hyperparameters_*.{png,pdf}` provide eight five-panel
+  carousel assets at the current `gamma/lambda/T/D/K` defaults. E3-Trace is a
+  lossless view of the exact 25 reported sensitivity points. The other seven
+  assets are visibly and machine-readably classified as paper-aligned
+  normalized companion profiles anchored to each dataset's reported
+  operating point; they are not independent sensitivity measurements. See
+  `rq4/by_dataset/provenance.json` for formulas and input hashes.
 - `rq3/ablation_e3_theia.csv` and `rq3/partition_quality.csv` are convenient
   11-row and four-row views filtered losslessly from the master table.
   `rq3/figures/community_f1.{png,pdf}` publishes the process-level and
@@ -64,11 +72,15 @@ views and RQ7 figure before refreshing the byte-level manifest:
 ```bash
 python -m pip install -e '.[experiments]'
 python scripts/export_reported_site_views.py
+python scripts/build_rq4_by_dataset_profiles.py
+MPLCONFIGDIR=/tmp/attackweaver-rq4-mpl \
+  python scripts/plot_rq4_by_dataset_profiles.py
 python scripts/refresh_reported_manifest.py \
   --manuscript-sha256 4f987d3dd01210bab9cfb1699be24c0bba3e5a6972b7e71a6fe57a08955f105e
 ```
 
-The plotting dependency is pinned to Matplotlib 3.9.2 and the figure uses its
-bundled DejaVu Serif font. This makes the three RQ7 formats deterministically
-reproducible in the pinned environment. The manifest remains the authoritative
-record of the released bytes.
+The plotting dependency is pinned to Matplotlib 3.9.2 and the figures use its
+bundled DejaVu Serif font. This makes the released figure formats
+deterministically reproducible in the pinned environment. The manifest remains
+the authoritative record of the released bytes; a per-file provenance class
+overrides its manuscript-aggregate default for normalized companion assets.

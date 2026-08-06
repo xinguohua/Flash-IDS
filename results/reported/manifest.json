@@ -2,6 +2,7 @@
   "format_version": "attackweaver-reported-results-v1",
   "source_manuscript_sha256": "4f987d3dd01210bab9cfb1699be24c0bba3e5a6972b7e71a6fe57a08955f105e",
   "provenance_class": "manuscript_reported_aggregate",
+  "provenance_resolution": "A file-level provenance_class overrides the manifest default.",
   "files": {
     "manuscript_results.csv": {
       "bytes": 105597,
@@ -63,6 +64,97 @@
       "bytes": 356,
       "sha256": "1514a9fd3136f574f970a55b202576f5e55ca57bb298dceae66cc5b4a0d46508",
       "records": 5
+    },
+    "rq4/by_dataset/paper_aligned_profiles.csv": {
+      "bytes": 80426,
+      "sha256": "e3c71d31ff78ca0b07a88e611cbf7a3f4d683f921703785173966e632030ef9c",
+      "records": 200,
+      "provenance_class": "mixed_reported_reference_and_normalized_companion"
+    },
+    "rq4/by_dataset/provenance.json": {
+      "bytes": 7571,
+      "sha256": "386b4612952173bd558d57737a896aec686585b3dd6323a1bc6066f766faaebe",
+      "provenance_class": "machine_readable_profile_provenance"
+    },
+    "rq4/by_dataset/hyperparameters_e3_theia.pdf": {
+      "bytes": 43285,
+      "sha256": "f9db51c018c851e85912562e42fd26c82d46f387625e4341b14808ffbf9d156e",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_e3_theia.png": {
+      "bytes": 689490,
+      "sha256": "0a0b4ed5ee7590e6a198e0211debb95473089f8f6724527524d7a071368c870f",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_e3_trace.pdf": {
+      "bytes": 42796,
+      "sha256": "d0f092b3282405d127e41550e69e7c1959f52e7169ef4f6dbf0edf5e24dd4f45",
+      "provenance_class": "manuscript_reported_e3_trace_sensitivity_figure"
+    },
+    "rq4/by_dataset/hyperparameters_e3_trace.png": {
+      "bytes": 675074,
+      "sha256": "7a5eb1543c9005a2e573bf0debb499f737f51d79657e9713616e8b1696a1df6e",
+      "provenance_class": "manuscript_reported_e3_trace_sensitivity_figure"
+    },
+    "rq4/by_dataset/hyperparameters_e3_cadets.pdf": {
+      "bytes": 43285,
+      "sha256": "34d7ec57728e4f823e70cd5f8385e5d8a572e40698a218e307a4eb710da3c9f9",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_e3_cadets.png": {
+      "bytes": 691163,
+      "sha256": "bf257921d4d98e680a2c3900e9a0d9427a914005d79cb57f4abdd669aefbdb3e",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_e3_clearscope.pdf": {
+      "bytes": 43280,
+      "sha256": "5c6429610fd5a1d33741e50f91123c695ce5d9392e1acbdad0212beb2040a997",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_e3_clearscope.png": {
+      "bytes": 708344,
+      "sha256": "86dd1a167f16e3153d282e344d525f913ca137d085afcc5c509c2b77442c4cb7",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_e5_theia.pdf": {
+      "bytes": 43540,
+      "sha256": "340e79100b28a25c9aef740c98dd84266b2d56bbba18d337698fbc6ec1328cc5",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_e5_theia.png": {
+      "bytes": 700084,
+      "sha256": "532dbb776324618ac84aa748fb72ecde74b3a44f74f63c8a1e905ce9a25be5f8",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_e5_cadets.pdf": {
+      "bytes": 43541,
+      "sha256": "2c8bf2ae0ee2f72deeb3b0ad311ee9e16950b5de88bb75412082e5f06b05cb1c",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_e5_cadets.png": {
+      "bytes": 699315,
+      "sha256": "dab3716f71c622241f496b55adaa1563e4c96376fb1eb374979043727c02c22c",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_optc.pdf": {
+      "bytes": 43514,
+      "sha256": "a5567b581e79b7f072ea6cb19d4363d992aa7ef9ea400e1c7adc43880d1c8b60",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_optc.png": {
+      "bytes": 700070,
+      "sha256": "e55319c11f93e7931fb50ab69f91c1f0a2f2bf0e80cdb576772f7dfc4da50bf1",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_atlas.pdf": {
+      "bytes": 43296,
+      "sha256": "09eea3e5c544f6ddc9051f1f552383ef9e79fe67747841816db376cb4725f9b3",
+      "provenance_class": "paper_aligned_normalized_companion"
+    },
+    "rq4/by_dataset/hyperparameters_atlas.png": {
+      "bytes": 704656,
+      "sha256": "fba36885fc276714f254ac5a53828aa4b45a914361df59c6c6a545a3bdcea781",
+      "provenance_class": "paper_aligned_normalized_companion"
     },
     "rq5/figures/scalability_memory.pdf": {
       "bytes": 51383,
