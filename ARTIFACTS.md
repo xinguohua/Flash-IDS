@@ -10,7 +10,7 @@ The current manuscript is the method and reported-result specification. Its
 source digest is:
 
 ```text
-08e14e8d24b76e42ca3f1752ce6b46dd8e05a948dc2176d8f3a1f4f87957d9b9
+4f987d3dd01210bab9cfb1699be24c0bba3e5a6972b7e71a6fe57a08955f105e
 ```
 
 `attackweaver plan-paper-suite` verifies that digest before emitting the
@@ -152,13 +152,13 @@ metrics, entrypoint, schema, and all fixed input hashes.
 Current canonical plan SHA-256:
 
 ```text
-50547dbdd2143c629846a7dbbcc2cc881f6054f2044c88b8d1c4ba507cc92026
+e4da87156ce5bb9ca3246f5581bc883050be313ec9ebd9818e2b98837284d2ec
 ```
 
 Current 28-node reproduction-workflow template SHA-256:
 
 ```text
-727cef0008cc06534f480b9251fe2e9270afa7bfc2390e9f9d7087431e7083e0
+8443f2109ad39585b4d3391f74c041d5bd209eaa1152aa1e0abed8fbacead724
 ```
 
 ```bash
@@ -187,9 +187,9 @@ timing, and resource identities.
 | Artifact | SHA-256 |
 |---|---|
 | `results/reported/manuscript_results.csv` | `2f9520eafceb18770d73e90b9c92d568b1eb536ef4a3c34164edb4c44808ba5d` |
-| `results/reported/manifest.json` | `51de640f3c84c5a0287848b1fdd8d49cf7a6c118e322f7ef008ccb0336528a50` |
+| `results/reported/manifest.json` | `1280f80b6130f2c7d15a729b2ad4db91db39e45dba85cc266d6ca5f9c0d005bd` |
 
-The result manifest binds all 18 released tables and figures to byte lengths,
+The result manifest binds all 24 released tables and figures to byte lengths,
 record counts, SHA-256 digests, provenance class, and manuscript digest.
 
 ## Verification

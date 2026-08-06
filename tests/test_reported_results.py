@@ -3,6 +3,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from attackweaver.paper_suite import MANUSCRIPT_SHA256
+
 
 ROOT = Path(__file__).parents[1]
 REPORTED = ROOT / "results" / "reported"
@@ -122,10 +124,16 @@ def test_reported_master_table_is_typed_and_complete() -> None:
 def test_reported_manifest_binds_every_payload() -> None:
     manifest = json.loads((REPORTED / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["format_version"] == "attackweaver-reported-results-v1"
+    assert manifest["source_manuscript_sha256"] == MANUSCRIPT_SHA256
+    assert len(manifest["files"]) == 24
     for relative, descriptor in manifest["files"].items():
-        payload = (REPORTED / relative).read_bytes()
+        path = REPORTED / relative
+        payload = path.read_bytes()
         assert len(payload) == descriptor["bytes"]
         assert hashlib.sha256(payload).hexdigest() == descriptor["sha256"]
+        if path.suffix == ".csv":
+            with path.open(newline="", encoding="utf-8") as handle:
+                assert sum(1 for _ in csv.DictReader(handle)) == descriptor["records"]
 
 
 def test_reported_rq5_scalability_has_all_six_paper_points() -> None:

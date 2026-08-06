@@ -45,6 +45,14 @@ attackweaver plan-paper-suite \
     <div class="card"><b>Complete workflow</b><code>reproduction_workflow.py</code> executes the acquisition-to-export DAG with atomic resume.</div>
   </section>
 
+  <h3>Executable graph-pair, annotation, and review contracts</h3>
+  <section class="grid">
+    <div class="card"><b>Ordered scenario registry</b><a href="https://github.com/xinguohua/Flash-IDS/blob/main/configs/paper_scenarios.json" target="_blank" rel="noopener">26 paper scenarios</a>, source bindings, reviewed projection contracts, and expected artifact identities.</div>
+    <div class="card"><b>Attack annotations</b><a href="https://raw.githubusercontent.com/xinguohua/Flash-IDS/main/data/ground_truth/catalog/attack_node_annotations.jsonl" target="_blank" rel="noopener">machine-readable node annotations</a> plus the <a href="https://raw.githubusercontent.com/xinguohua/Flash-IDS/main/data/ground_truth/catalog/annotation_manifest.json" target="_blank" rel="noopener">source-hash manifest</a>.</div>
+    <div class="card"><b>Graph-pair labeling contract</b><a href="https://github.com/xinguohua/Flash-IDS/blob/main/attackweaver/pairs.py" target="_blank" rel="noopener">directed typed VF2 and report-containment rules</a>, with independently sampled BFS pairs and immutable label configurations.</div>
+    <div class="card"><b>Three-review verification contract</b><a href="https://github.com/xinguohua/Flash-IDS/blob/main/attackweaver/query.py" target="_blank" rel="noopener">review and consensus schema</a> together with the <a href="https://github.com/xinguohua/Flash-IDS/blob/main/attackweaver/query_bundle.py" target="_blank" rel="noopener">26-artifact / 78-review bundle verifier</a>.</div>
+  </section>
+
   <h3>Run the full acquisition-to-export workflow</h3>
   <pre>attackweaver bind-reproduction-workflow \
   --template configs/reproduction_workflow.template.json \
@@ -65,7 +73,7 @@ attackweaver reproduce-paper \
   --repository-root . \
   --state run/reproduction-state.json \
   --resume</pre>
-  <p>The 28-node, nine-stage DAG covers three pinned acquisitions, eight native release views and graphs, 26 query artifacts with 78 independent reviews, raw-log corpus materialization, TransE/matcher/Qwen training, RQ1–RQ7 execution, aggregation, and export. The binder measures the real workspace inputs; execution uses explicit argument arrays with <code>shell=False</code>, verifies file and directory-tree hashes, seals each completed node atomically, and resumes from the first pending node.</p>
+  <p>The 28-node, nine-stage DAG covers three pinned acquisitions, eight native release views and graphs, a strict 26-query / 78-review bundle gate, raw-log corpus materialization, TransE/matcher/Qwen training, RQ1–RQ7 execution, aggregation, and export. The binder measures the real workspace inputs; execution uses explicit argument arrays with <code>shell=False</code>, verifies file and directory-tree hashes, seals each completed node atomically, and resumes from the first pending node.</p>
 
   <h3>Execute all 1,720 paper points</h3>
   <pre>attackweaver run-paper-suite \

@@ -21,7 +21,7 @@ from .scenario_registry import ScenarioRegistry
 
 SCHEMA_VERSION = "attackweaver.paper-suite-plan.v2"
 MANUSCRIPT_SHA256 = (
-    "08e14e8d24b76e42ca3f1752ce6b46dd8e05a948dc2176d8f3a1f4f87957d9b9"
+    "4f987d3dd01210bab9cfb1699be24c0bba3e5a6972b7e71a6fe57a08955f105e"
 )
 DEFAULT_SEEDS = (2026, 2027, 2028, 2029, 2030)
 GRAPH_DATASETS = (

@@ -16,13 +16,18 @@ AttackWeaver project page and the paper-to-code checks.
   search depth, and search width.
 - `rq4/figures/hyperparameters_e3_trace.{png,pdf}` is the corresponding
   publication figure in raster and vector form.
-- `rq3/figures/community_f1.{png,pdf}` publishes the process-level and
+- `rq3/ablation_e3_theia.csv` and `rq3/partition_quality.csv` are convenient
+  11-row and four-row views filtered losslessly from the master table.
+  `rq3/figures/community_f1.{png,pdf}` publishes the process-level and
   process-resource partition-quality comparison.
 - `rq5/scalability_optc.csv` and `rq5/figures/scalability_*` publish all six
   10--60 GB scalability points and the matching runtime/memory figures.
+  `rq5/stage_overhead.csv` is the 24-row four-dataset, six-method overhead
+  view filtered losslessly from the master table.
 - `rq7_adversarial.csv` records the five E3-Trace robustness conditions with
   the reported five-run mean and sample standard deviation for F1, Coverage,
-  and workload reduction.
+  and workload reduction. `rq7/figures/adversarial_robustness.{png,pdf,svg}`
+  visualizes those exact rows without estimating any additional values.
 
 `manuscript_results.csv` labels every row
 `manuscript_reported_aggregate`. Fresh measurements are produced by the
@@ -46,3 +51,20 @@ The RQ4 execution grid is fixed in `configs/paper.json` and
 
 All values are varied one at a time around the paper-fixed default
 `gamma=1.0`, `lambda=0.3`, `T=0.4`, `D=6`, and `K=7`.
+
+## Rebuild the reviewer-facing views
+
+Install the pinned experiment dependencies, then regenerate the lossless CSV
+views and RQ7 figure before refreshing the byte-level manifest:
+
+```bash
+python -m pip install -e '.[experiments]'
+python scripts/export_reported_site_views.py
+python scripts/refresh_reported_manifest.py \
+  --manuscript-sha256 4f987d3dd01210bab9cfb1699be24c0bba3e5a6972b7e71a6fe57a08955f105e
+```
+
+The plotting dependency is pinned to Matplotlib 3.9.2 and the figure uses its
+bundled DejaVu Serif font. This makes the three RQ7 formats deterministically
+reproducible in the pinned environment. The manifest remains the authoritative
+record of the released bytes.
