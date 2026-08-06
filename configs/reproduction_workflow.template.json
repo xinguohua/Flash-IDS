@@ -1,0 +1,1837 @@
+{
+  "format_version": "attackweaver.reproduction-workflow.v1",
+  "workflow_id": "attackweaver-paper-complete-v1-template",
+  "steps": [
+    {
+      "id": "acquire-darpa-tc",
+      "stage": "acquire",
+      "needs": [],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "fetch-public-data",
+        "--registry",
+        "{repository_root}/configs/public_datasets.json",
+        "--source",
+        "darpa-transparent-computing",
+        "--output-root",
+        "{workspace_root}/acquired/darpa-tc"
+      ],
+      "inputs": [
+        {
+          "scope": "repository",
+          "path": "configs/public_datasets.json",
+          "kind": "file",
+          "sha256": "caf12b2082b6eb586748a4a07e5577cd0be5a877eb072ce6618e96290d37e0b9"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "acquired/darpa-tc",
+          "kind": "directory"
+        }
+      ],
+      "timeout_seconds": 3600
+    },
+    {
+      "id": "acquire-optc",
+      "stage": "acquire",
+      "needs": [],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "fetch-public-data",
+        "--registry",
+        "{repository_root}/configs/public_datasets.json",
+        "--source",
+        "optc",
+        "--output-root",
+        "{workspace_root}/acquired/optc"
+      ],
+      "inputs": [
+        {
+          "scope": "repository",
+          "path": "configs/public_datasets.json",
+          "kind": "file",
+          "sha256": "caf12b2082b6eb586748a4a07e5577cd0be5a877eb072ce6618e96290d37e0b9"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "acquired/optc",
+          "kind": "directory"
+        }
+      ],
+      "timeout_seconds": 3600
+    },
+    {
+      "id": "acquire-atlas",
+      "stage": "acquire",
+      "needs": [],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "fetch-public-data",
+        "--registry",
+        "{repository_root}/configs/public_datasets.json",
+        "--source",
+        "atlas",
+        "--output-root",
+        "{workspace_root}/acquired/atlas"
+      ],
+      "inputs": [
+        {
+          "scope": "repository",
+          "path": "configs/public_datasets.json",
+          "kind": "file",
+          "sha256": "caf12b2082b6eb586748a4a07e5577cd0be5a877eb072ce6618e96290d37e0b9"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "acquired/atlas",
+          "kind": "directory"
+        }
+      ],
+      "timeout_seconds": 3600
+    },
+    {
+      "id": "ingest-e3-trace",
+      "stage": "ingest",
+      "needs": [
+        "acquire-darpa-tc"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "ingest-release",
+        "e3-trace",
+        "--registry",
+        "{repository_root}/configs/dataset_releases.json",
+        "--input",
+        "{workspace_root}/workflow-inputs/raw/e3-trace/paper-slice.jsonl",
+        "--source-root",
+        "{workspace_root}/workflow-inputs/raw/e3-trace",
+        "--slice",
+        "{workspace_root}/workflow-inputs/slices/e3-trace.json",
+        "--output",
+        "{workspace_root}/ingested/e3-trace.events.jsonl",
+        "--manifest",
+        "{workspace_root}/ingested/e3-trace.manifest.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "acquired/darpa-tc",
+          "kind": "directory"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/dataset_releases.json",
+          "kind": "file",
+          "sha256": "49e89393aaa80f28dc58d72c63e501366ed4587e061963b1a1335379d15ed670"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/raw/e3-trace/paper-slice.jsonl",
+          "kind": "file",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/slices/e3-trace.json",
+          "kind": "file",
+          "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-trace.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-trace.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "e3-trace-release-slice",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 2,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/raw/e3-trace/paper-slice.jsonl",
+              "kind": "file",
+              "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/slices/e3-trace.json",
+              "kind": "file",
+              "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "ingest-e3-theia",
+      "stage": "ingest",
+      "needs": [
+        "acquire-darpa-tc"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "ingest-release",
+        "e3-theia",
+        "--registry",
+        "{repository_root}/configs/dataset_releases.json",
+        "--input",
+        "{workspace_root}/workflow-inputs/raw/e3-theia/paper-slice.jsonl",
+        "--source-root",
+        "{workspace_root}/workflow-inputs/raw/e3-theia",
+        "--slice",
+        "{workspace_root}/workflow-inputs/slices/e3-theia.json",
+        "--output",
+        "{workspace_root}/ingested/e3-theia.events.jsonl",
+        "--manifest",
+        "{workspace_root}/ingested/e3-theia.manifest.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "acquired/darpa-tc",
+          "kind": "directory"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/dataset_releases.json",
+          "kind": "file",
+          "sha256": "49e89393aaa80f28dc58d72c63e501366ed4587e061963b1a1335379d15ed670"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/raw/e3-theia/paper-slice.jsonl",
+          "kind": "file",
+          "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/slices/e3-theia.json",
+          "kind": "file",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-theia.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-theia.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "e3-theia-release-slice",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 2,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/raw/e3-theia/paper-slice.jsonl",
+              "kind": "file",
+              "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/slices/e3-theia.json",
+              "kind": "file",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "ingest-e3-cadets",
+      "stage": "ingest",
+      "needs": [
+        "acquire-darpa-tc"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "ingest-release",
+        "e3-cadets",
+        "--registry",
+        "{repository_root}/configs/dataset_releases.json",
+        "--input",
+        "{workspace_root}/workflow-inputs/raw/e3-cadets/paper-slice.jsonl",
+        "--source-root",
+        "{workspace_root}/workflow-inputs/raw/e3-cadets",
+        "--slice",
+        "{workspace_root}/workflow-inputs/slices/e3-cadets.json",
+        "--output",
+        "{workspace_root}/ingested/e3-cadets.events.jsonl",
+        "--manifest",
+        "{workspace_root}/ingested/e3-cadets.manifest.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "acquired/darpa-tc",
+          "kind": "directory"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/dataset_releases.json",
+          "kind": "file",
+          "sha256": "49e89393aaa80f28dc58d72c63e501366ed4587e061963b1a1335379d15ed670"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/raw/e3-cadets/paper-slice.jsonl",
+          "kind": "file",
+          "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/slices/e3-cadets.json",
+          "kind": "file",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-cadets.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-cadets.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "e3-cadets-release-slice",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 2,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/raw/e3-cadets/paper-slice.jsonl",
+              "kind": "file",
+              "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/slices/e3-cadets.json",
+              "kind": "file",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "ingest-e3-clearscope",
+      "stage": "ingest",
+      "needs": [
+        "acquire-darpa-tc"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "ingest-release",
+        "e3-clearscope",
+        "--registry",
+        "{repository_root}/configs/dataset_releases.json",
+        "--input",
+        "{workspace_root}/workflow-inputs/raw/e3-clearscope/paper-slice.jsonl",
+        "--source-root",
+        "{workspace_root}/workflow-inputs/raw/e3-clearscope",
+        "--slice",
+        "{workspace_root}/workflow-inputs/slices/e3-clearscope.json",
+        "--output",
+        "{workspace_root}/ingested/e3-clearscope.events.jsonl",
+        "--manifest",
+        "{workspace_root}/ingested/e3-clearscope.manifest.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "acquired/darpa-tc",
+          "kind": "directory"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/dataset_releases.json",
+          "kind": "file",
+          "sha256": "49e89393aaa80f28dc58d72c63e501366ed4587e061963b1a1335379d15ed670"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/raw/e3-clearscope/paper-slice.jsonl",
+          "kind": "file",
+          "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/slices/e3-clearscope.json",
+          "kind": "file",
+          "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-clearscope.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-clearscope.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "e3-clearscope-release-slice",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 2,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/raw/e3-clearscope/paper-slice.jsonl",
+              "kind": "file",
+              "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/slices/e3-clearscope.json",
+              "kind": "file",
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "ingest-e5-theia",
+      "stage": "ingest",
+      "needs": [
+        "acquire-darpa-tc"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "ingest-release",
+        "e5-theia",
+        "--registry",
+        "{repository_root}/configs/dataset_releases.json",
+        "--input",
+        "{workspace_root}/workflow-inputs/raw/e5-theia/paper-slice.jsonl",
+        "--source-root",
+        "{workspace_root}/workflow-inputs/raw/e5-theia",
+        "--slice",
+        "{workspace_root}/workflow-inputs/slices/e5-theia.json",
+        "--output",
+        "{workspace_root}/ingested/e5-theia.events.jsonl",
+        "--manifest",
+        "{workspace_root}/ingested/e5-theia.manifest.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "acquired/darpa-tc",
+          "kind": "directory"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/dataset_releases.json",
+          "kind": "file",
+          "sha256": "49e89393aaa80f28dc58d72c63e501366ed4587e061963b1a1335379d15ed670"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/raw/e5-theia/paper-slice.jsonl",
+          "kind": "file",
+          "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/slices/e5-theia.json",
+          "kind": "file",
+          "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e5-theia.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e5-theia.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "e5-theia-release-slice",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 2,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/raw/e5-theia/paper-slice.jsonl",
+              "kind": "file",
+              "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/slices/e5-theia.json",
+              "kind": "file",
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "ingest-e5-cadets",
+      "stage": "ingest",
+      "needs": [
+        "acquire-darpa-tc"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "ingest-release",
+        "e5-cadets",
+        "--registry",
+        "{repository_root}/configs/dataset_releases.json",
+        "--input",
+        "{workspace_root}/workflow-inputs/raw/e5-cadets/paper-slice.jsonl",
+        "--source-root",
+        "{workspace_root}/workflow-inputs/raw/e5-cadets",
+        "--slice",
+        "{workspace_root}/workflow-inputs/slices/e5-cadets.json",
+        "--output",
+        "{workspace_root}/ingested/e5-cadets.events.jsonl",
+        "--manifest",
+        "{workspace_root}/ingested/e5-cadets.manifest.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "acquired/darpa-tc",
+          "kind": "directory"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/dataset_releases.json",
+          "kind": "file",
+          "sha256": "49e89393aaa80f28dc58d72c63e501366ed4587e061963b1a1335379d15ed670"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/raw/e5-cadets/paper-slice.jsonl",
+          "kind": "file",
+          "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/slices/e5-cadets.json",
+          "kind": "file",
+          "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e5-cadets.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e5-cadets.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "e5-cadets-release-slice",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 2,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/raw/e5-cadets/paper-slice.jsonl",
+              "kind": "file",
+              "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/slices/e5-cadets.json",
+              "kind": "file",
+              "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "ingest-optc",
+      "stage": "ingest",
+      "needs": [
+        "acquire-optc"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "ingest-release",
+        "optc",
+        "--registry",
+        "{repository_root}/configs/dataset_releases.json",
+        "--input",
+        "{workspace_root}/workflow-inputs/raw/optc/paper-slice.jsonl",
+        "--source-root",
+        "{workspace_root}/workflow-inputs/raw/optc",
+        "--slice",
+        "{workspace_root}/workflow-inputs/slices/optc.json",
+        "--output",
+        "{workspace_root}/ingested/optc.events.jsonl",
+        "--manifest",
+        "{workspace_root}/ingested/optc.manifest.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "acquired/optc",
+          "kind": "directory"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/dataset_releases.json",
+          "kind": "file",
+          "sha256": "49e89393aaa80f28dc58d72c63e501366ed4587e061963b1a1335379d15ed670"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/raw/optc/paper-slice.jsonl",
+          "kind": "file",
+          "sha256": "7777777777777777777777777777777777777777777777777777777777777777"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/slices/optc.json",
+          "kind": "file",
+          "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/optc.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/optc.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "optc-release-slice",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 2,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/raw/optc/paper-slice.jsonl",
+              "kind": "file",
+              "sha256": "7777777777777777777777777777777777777777777777777777777777777777"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/slices/optc.json",
+              "kind": "file",
+              "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "ingest-atlas",
+      "stage": "ingest",
+      "needs": [
+        "acquire-atlas"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "ingest-release",
+        "atlas",
+        "--registry",
+        "{repository_root}/configs/dataset_releases.json",
+        "--input",
+        "{workspace_root}/workflow-inputs/raw/atlas/paper-slice.dot",
+        "--source-root",
+        "{workspace_root}/workflow-inputs/raw/atlas",
+        "--slice",
+        "{workspace_root}/workflow-inputs/slices/atlas.json",
+        "--output",
+        "{workspace_root}/ingested/atlas.events.jsonl",
+        "--manifest",
+        "{workspace_root}/ingested/atlas.manifest.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "acquired/atlas",
+          "kind": "directory"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/dataset_releases.json",
+          "kind": "file",
+          "sha256": "49e89393aaa80f28dc58d72c63e501366ed4587e061963b1a1335379d15ed670"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/raw/atlas/paper-slice.dot",
+          "kind": "file",
+          "sha256": "8888888888888888888888888888888888888888888888888888888888888888"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/slices/atlas.json",
+          "kind": "file",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/atlas.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/atlas.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "atlas-release-slice",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 2,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/raw/atlas/paper-slice.dot",
+              "kind": "file",
+              "sha256": "8888888888888888888888888888888888888888888888888888888888888888"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/slices/atlas.json",
+              "kind": "file",
+              "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "build-e3-trace-graph",
+      "stage": "graph",
+      "needs": [
+        "ingest-e3-trace"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "build-graph",
+        "--events",
+        "{workspace_root}/ingested/e3-trace.events.jsonl",
+        "--output",
+        "{workspace_root}/graphs/e3-trace.graph.json",
+        "--manifest",
+        "{workspace_root}/graphs/e3-trace.graph.manifest.json",
+        "--namespace",
+        "e3-trace"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-trace.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-trace.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-trace.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-trace.graph.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "build-e3-theia-graph",
+      "stage": "graph",
+      "needs": [
+        "ingest-e3-theia"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "build-graph",
+        "--events",
+        "{workspace_root}/ingested/e3-theia.events.jsonl",
+        "--output",
+        "{workspace_root}/graphs/e3-theia.graph.json",
+        "--manifest",
+        "{workspace_root}/graphs/e3-theia.graph.manifest.json",
+        "--namespace",
+        "e3-theia"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-theia.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-theia.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-theia.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-theia.graph.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "build-e3-cadets-graph",
+      "stage": "graph",
+      "needs": [
+        "ingest-e3-cadets"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "build-graph",
+        "--events",
+        "{workspace_root}/ingested/e3-cadets.events.jsonl",
+        "--output",
+        "{workspace_root}/graphs/e3-cadets.graph.json",
+        "--manifest",
+        "{workspace_root}/graphs/e3-cadets.graph.manifest.json",
+        "--namespace",
+        "e3-cadets"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-cadets.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-cadets.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-cadets.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-cadets.graph.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "build-e3-clearscope-graph",
+      "stage": "graph",
+      "needs": [
+        "ingest-e3-clearscope"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "build-graph",
+        "--events",
+        "{workspace_root}/ingested/e3-clearscope.events.jsonl",
+        "--output",
+        "{workspace_root}/graphs/e3-clearscope.graph.json",
+        "--manifest",
+        "{workspace_root}/graphs/e3-clearscope.graph.manifest.json",
+        "--namespace",
+        "e3-clearscope"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-clearscope.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e3-clearscope.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-clearscope.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-clearscope.graph.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "build-e5-theia-graph",
+      "stage": "graph",
+      "needs": [
+        "ingest-e5-theia"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "build-graph",
+        "--events",
+        "{workspace_root}/ingested/e5-theia.events.jsonl",
+        "--output",
+        "{workspace_root}/graphs/e5-theia.graph.json",
+        "--manifest",
+        "{workspace_root}/graphs/e5-theia.graph.manifest.json",
+        "--namespace",
+        "e5-theia"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e5-theia.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e5-theia.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "graphs/e5-theia.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e5-theia.graph.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "build-e5-cadets-graph",
+      "stage": "graph",
+      "needs": [
+        "ingest-e5-cadets"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "build-graph",
+        "--events",
+        "{workspace_root}/ingested/e5-cadets.events.jsonl",
+        "--output",
+        "{workspace_root}/graphs/e5-cadets.graph.json",
+        "--manifest",
+        "{workspace_root}/graphs/e5-cadets.graph.manifest.json",
+        "--namespace",
+        "e5-cadets"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/e5-cadets.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/e5-cadets.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "graphs/e5-cadets.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e5-cadets.graph.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "build-optc-graph",
+      "stage": "graph",
+      "needs": [
+        "ingest-optc"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "build-graph",
+        "--events",
+        "{workspace_root}/ingested/optc.events.jsonl",
+        "--output",
+        "{workspace_root}/graphs/optc.graph.json",
+        "--manifest",
+        "{workspace_root}/graphs/optc.graph.manifest.json",
+        "--namespace",
+        "optc"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/optc.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/optc.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "graphs/optc.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/optc.graph.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "build-atlas-graph",
+      "stage": "graph",
+      "needs": [
+        "ingest-atlas"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "build-graph",
+        "--events",
+        "{workspace_root}/ingested/atlas.events.jsonl",
+        "--output",
+        "{workspace_root}/graphs/atlas.graph.json",
+        "--manifest",
+        "{workspace_root}/graphs/atlas.graph.manifest.json",
+        "--namespace",
+        "atlas"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "ingested/atlas.events.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "ingested/atlas.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "graphs/atlas.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/atlas.graph.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "verify-complete-query-bundle",
+      "stage": "query-review-gate",
+      "needs": [
+        "build-e3-trace-graph",
+        "build-e3-theia-graph",
+        "build-e3-cadets-graph",
+        "build-e3-clearscope-graph",
+        "build-e5-theia-graph",
+        "build-e5-cadets-graph",
+        "build-optc-graph",
+        "build-atlas-graph"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "verify-query-bundle",
+        "--manifest",
+        "{workspace_root}/workflow-inputs/query/query-review-bundle.json",
+        "--repository-root",
+        "{repository_root}",
+        "--artifact-root",
+        "{workspace_root}/workflow-inputs/query",
+        "--output",
+        "{workspace_root}/queries/query-bundle-verification.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-trace.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-theia.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-cadets.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-clearscope.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e5-theia.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e5-cadets.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/optc.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/atlas.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/query/query-review-bundle.json",
+          "kind": "file",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/paper_scenarios.json",
+          "kind": "file",
+          "sha256": "c3b6423f3c3d4cf722a93348a37bf46b26cbb98f5d21e01130412e52807c8eb6"
+        },
+        {
+          "scope": "repository",
+          "path": "attackweaver/query_bundle.py",
+          "kind": "file",
+          "sha256": "ce4b9607cfc1f8cbad561ab78d2e53ff3e696936fd062e8047ed2ff493b736cb"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "queries/query-bundle-verification.json",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "complete-26-scenario-independent-review",
+          "gate_type": "independent-review",
+          "minimum_distinct_sha256": 3,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/query/bundle-reviewer-audit-1.json",
+              "kind": "file",
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/query/bundle-reviewer-audit-2.json",
+              "kind": "file",
+              "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/query/bundle-reviewer-audit-3.json",
+              "kind": "file",
+              "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 3600
+    },
+    {
+      "id": "materialize-paper-corpus-v2",
+      "stage": "corpus-v2",
+      "needs": [
+        "verify-complete-query-bundle"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "materialize-corpus-v2",
+        "--build-spec",
+        "{workspace_root}/workflow-inputs/corpus/build-spec.json",
+        "--evaluation-manifest",
+        "{workspace_root}/workflow-inputs/corpus/evaluation-manifest.json",
+        "--output-dir",
+        "{workspace_root}/corpus-v2"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "queries/query-bundle-verification.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/corpus/build-spec.json",
+          "kind": "file",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/corpus/evaluation-manifest.json",
+          "kind": "file",
+          "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "corpus-v2",
+          "kind": "directory"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "raw-log-grounded-corpus-inputs",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 2,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/corpus/build-spec.json",
+              "kind": "file",
+              "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/corpus/evaluation-manifest.json",
+              "kind": "file",
+              "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "train-transe",
+      "stage": "train",
+      "needs": [
+        "materialize-paper-corpus-v2"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "train-transe",
+        "--graph",
+        "{workspace_root}/graphs/e3-trace.graph.json",
+        "--graph",
+        "{workspace_root}/graphs/e3-theia.graph.json",
+        "--graph",
+        "{workspace_root}/graphs/e3-cadets.graph.json",
+        "--graph",
+        "{workspace_root}/graphs/e3-clearscope.graph.json",
+        "--graph",
+        "{workspace_root}/graphs/e5-theia.graph.json",
+        "--graph",
+        "{workspace_root}/graphs/e5-cadets.graph.json",
+        "--graph",
+        "{workspace_root}/graphs/optc.graph.json",
+        "--graph",
+        "{workspace_root}/graphs/atlas.graph.json",
+        "--config",
+        "{repository_root}/configs/paper.json",
+        "--output",
+        "{workspace_root}/models/transe.pt",
+        "--manifest",
+        "{workspace_root}/models/transe.manifest.json",
+        "--device",
+        "cuda"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "corpus-v2",
+          "kind": "directory"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-trace.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-theia.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-cadets.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e3-clearscope.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e5-theia.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/e5-cadets.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/optc.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "graphs/atlas.graph.json",
+          "kind": "file"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/paper.json",
+          "kind": "file",
+          "sha256": "79c863e3c8537b10e175d8440fd2321eb917613728965817bd753a266337b54c"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "models/transe.pt",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "models/transe.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 604800
+    },
+    {
+      "id": "train-matcher",
+      "stage": "train",
+      "needs": [
+        "materialize-paper-corpus-v2",
+        "train-transe"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "train-matcher",
+        "--pairs",
+        "{workspace_root}/workflow-inputs/training/graph-pairs.jsonl",
+        "--split",
+        "{workspace_root}/workflow-inputs/training/pair-split.json",
+        "--transe",
+        "{workspace_root}/models/transe.pt",
+        "--config",
+        "{repository_root}/configs/paper.json",
+        "--matcher-output",
+        "{workspace_root}/models/matcher.pt",
+        "--manifest",
+        "{workspace_root}/models/matcher.manifest.json",
+        "--device",
+        "cuda"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "corpus-v2",
+          "kind": "directory"
+        },
+        {
+          "scope": "workspace",
+          "path": "models/transe.pt",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/training/graph-pairs.jsonl",
+          "kind": "file",
+          "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/training/pair-split.json",
+          "kind": "file",
+          "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/paper.json",
+          "kind": "file",
+          "sha256": "79c863e3c8537b10e175d8440fd2321eb917613728965817bd753a266337b54c"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "models/matcher.pt",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "models/matcher.manifest.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 1209600
+    },
+    {
+      "id": "train-qwen-lora",
+      "stage": "train",
+      "needs": [
+        "materialize-paper-corpus-v2"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "train-lora",
+        "--corpus",
+        "{workspace_root}/corpus-v2/attackweaver_instruction_corpus_v2.jsonl",
+        "--config",
+        "{repository_root}/configs/lora_qwen2.5-14b.json",
+        "--evaluation-manifest",
+        "{workspace_root}/workflow-inputs/corpus/evaluation-manifest.json",
+        "--output-dir",
+        "{workspace_root}/models/qwen-lora"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "corpus-v2",
+          "kind": "directory"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/corpus/evaluation-manifest.json",
+          "kind": "file",
+          "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/lora_qwen2.5-14b.json",
+          "kind": "file",
+          "sha256": "3bd4f0d32869594e5e27a8dfbd19c8abb7b516b6efe48bf20b9e5a429716ad13"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "models/qwen-lora",
+          "kind": "directory"
+        }
+      ],
+      "timeout_seconds": 1209600
+    },
+    {
+      "id": "plan-paper-suite",
+      "stage": "suite",
+      "needs": [
+        "train-transe",
+        "train-matcher",
+        "train-qwen-lora"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "plan-paper-suite",
+        "--repository-root",
+        "{repository_root}",
+        "--output",
+        "{workspace_root}/suite/paper-suite-plan.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "models/transe.pt",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "models/matcher.pt",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "models/qwen-lora",
+          "kind": "directory"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "suite/paper-suite-plan.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 300
+    },
+    {
+      "id": "run-complete-paper-suite",
+      "stage": "suite",
+      "needs": [
+        "train-transe",
+        "train-matcher",
+        "train-qwen-lora",
+        "plan-paper-suite"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "run-paper-suite",
+        "--plan",
+        "{workspace_root}/suite/paper-suite-plan.json",
+        "--repository-root",
+        "{repository_root}",
+        "--evaluator",
+        "{python}",
+        "--evaluator-arg=-m",
+        "--evaluator-arg=attackweaver.paper_cell_evaluator",
+        "--evaluator-arg=--routing",
+        "--evaluator-arg={workspace_root}/workflow-inputs/evaluation/paper-cell-routing.json",
+        "--evaluator-arg=--assets",
+        "--evaluator-arg={workspace_root}/workflow-inputs/evaluation/paper-cell-assets.json",
+        "--evaluator-arg=--repository-root",
+        "--evaluator-arg={repository_root}",
+        "--evaluator-arg=--asset-root",
+        "--evaluator-arg={workspace_root}",
+        "--evaluator-id",
+        "attackweaver-first-party-router",
+        "--checkpoint",
+        "{workspace_root}/suite/paper-suite-ledger.json",
+        "--long-output",
+        "{workspace_root}/suite/paper-suite-long.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "suite/paper-suite-plan.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "models/transe.pt",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "models/matcher.pt",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "models/qwen-lora",
+          "kind": "directory"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/evaluation/paper-cell-routing.json",
+          "kind": "file",
+          "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/evaluation/paper-cell-assets.json",
+          "kind": "file",
+          "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+        },
+        {
+          "scope": "repository",
+          "path": "attackweaver/paper_cell_evaluator.py",
+          "kind": "file",
+          "sha256": "2d38e7befd3a2fd92e09bb3ca63dfee313820237f0163692f846ad45b616cc1c"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "suite/paper-suite-ledger.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "suite/paper-suite-long.json",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "measured-paper-cell-assets",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 2,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/evaluation/paper-cell-routing.json",
+              "kind": "file",
+              "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/evaluation/paper-cell-assets.json",
+              "kind": "file",
+              "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 2592000
+    },
+    {
+      "id": "aggregate-five-seed-suite",
+      "stage": "aggregate",
+      "needs": [
+        "run-complete-paper-suite"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "{repository_root}/scripts/aggregate_paper_suite.py",
+        "aggregate",
+        "--records",
+        "{workspace_root}/suite/paper-suite-long.json",
+        "--output",
+        "{workspace_root}/aggregate/paper-suite-aggregate.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "suite/paper-suite-long.json",
+          "kind": "file"
+        },
+        {
+          "scope": "repository",
+          "path": "scripts/aggregate_paper_suite.py",
+          "kind": "file",
+          "sha256": "8a949381fa592b49297cf91e3fda34f640e6bb8b45bbed1ecf129232c55b42b5"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "aggregate/paper-suite-aggregate.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 300
+    },
+    {
+      "id": "export-paper-bundle",
+      "stage": "export",
+      "needs": [
+        "aggregate-five-seed-suite"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "{repository_root}/scripts/aggregate_paper_suite.py",
+        "export",
+        "--aggregate",
+        "{workspace_root}/aggregate/paper-suite-aggregate.json",
+        "--ledger",
+        "{workspace_root}/suite/paper-suite-ledger.json",
+        "--records",
+        "{workspace_root}/suite/paper-suite-long.json",
+        "--output-dir",
+        "{workspace_root}/export/paper-reproduction-bundle"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "aggregate/paper-suite-aggregate.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "suite/paper-suite-ledger.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "suite/paper-suite-long.json",
+          "kind": "file"
+        },
+        {
+          "scope": "repository",
+          "path": "scripts/aggregate_paper_suite.py",
+          "kind": "file",
+          "sha256": "8a949381fa592b49297cf91e3fda34f640e6bb8b45bbed1ecf129232c55b42b5"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "export/paper-reproduction-bundle",
+          "kind": "directory"
+        }
+      ],
+      "timeout_seconds": 300
+    }
+  ]
+}

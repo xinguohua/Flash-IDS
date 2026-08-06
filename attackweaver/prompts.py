@@ -35,7 +35,13 @@ def _path_payload(
                     "target": triple.target,
                 },
                 "timestamp": triple.timestamp,
-                "score": triple.score,
+                "relation_importance_score": triple.relation_importance_score,
+                "source_entity_importance_score": (
+                    triple.source_entity_importance_score
+                ),
+                "target_entity_importance_score": (
+                    triple.target_entity_importance_score
+                ),
                 "traversal": {
                     "from": step.traverse_from,
                     "to": step.traverse_to,
@@ -85,7 +91,13 @@ def build_selection_messages(
                     "target": triple.target,
                 },
                 "timestamp": triple.timestamp,
-                "score": triple.score,
+                "relation_importance_score": triple.relation_importance_score,
+                "source_entity_importance_score": (
+                    triple.source_entity_importance_score
+                ),
+                "target_entity_importance_score": (
+                    triple.target_entity_importance_score
+                ),
                 "grounded_path_extensions": [],
             }
         grounded_extensions = candidates_by_edge[triple.edge_id][

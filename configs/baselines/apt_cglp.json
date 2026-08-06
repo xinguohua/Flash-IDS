@@ -1,0 +1,30 @@
+{
+  "schema_version": "attackweaver.baseline-config.v1",
+  "method": "APT-CGLP",
+  "seed": 2026,
+  "node_feature_dim": 32,
+  "edge_feature_dim": 32,
+  "threshold": 0.5,
+  "algorithm_provenance": {
+    "method_name": "APT-CGLP",
+    "paper_citation_key": "qiu2026aptcglp",
+    "paper_title": "APT-CGLP: Advanced Persistent Threat Hunting via Contrastive Graph-Language Pre-Training",
+    "publication_year": 2026,
+    "implementation_origin": "independent_attackweaver_reimplementation",
+    "implementation_basis": "paper_algorithm_contract",
+    "source_description": "Paper-described compared-method family: explicit report-language embedding contrasted with a provenance GNN representation."
+  },
+  "release_implementation_choices": {
+    "scope": "first-party executable paper-compatibility baseline",
+    "report_input": "explicit fixed-dimensional report embedding",
+    "provenance_encoder": "directed native-PyTorch GNN",
+    "contrastive_score": "temperature-scaled cosine graph-language similarity",
+    "implementation_ownership": "AttackWeaver first-party reimplementation"
+  },
+  "hyperparameters": {
+    "hidden_dim": 32,
+    "layers": 3,
+    "report_embedding_dim": 32,
+    "temperature": 0.2
+  }
+}

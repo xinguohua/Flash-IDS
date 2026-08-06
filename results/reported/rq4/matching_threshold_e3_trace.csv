@@ -1,0 +1,6 @@
+dataset,parameter_value,accuracy_percent,precision_percent,recall_percent,cov_percent,wr_percent,time_seconds
+E3-Trace,0.1,93.09,61.57,59.89,50.13,29.41,22.00
+E3-Trace,0.2,95.39,74.22,74.00,65.72,40.51,18.00
+E3-Trace,0.4,99.55,97.84,97.67,91.29,57.85,17.00
+E3-Trace,0.6,95.22,73.44,72.66,65.10,42.13,14.00
+E3-Trace,0.8,92.27,56.79,55.61,48.05,31.75,10.00

@@ -1,0 +1,28 @@
+{
+  "schema_version": "attackweaver.baseline-config.v1",
+  "method": "DeepHunter",
+  "seed": 2026,
+  "node_feature_dim": 32,
+  "edge_feature_dim": 32,
+  "threshold": 0.5,
+  "algorithm_provenance": {
+    "method_name": "DeepHunter",
+    "paper_citation_key": "wei2021deephunter",
+    "paper_title": "DeepHunter: A graph neural network based approach for robust cyber threat hunting",
+    "publication_year": 2021,
+    "implementation_origin": "independent_attackweaver_reimplementation",
+    "implementation_basis": "paper_algorithm_contract",
+    "source_description": "Paper-described compared-method family: attribute encoding followed by structural graph learning and graph-pair classification."
+  },
+  "release_implementation_choices": {
+    "scope": "first-party executable paper-compatibility baseline",
+    "attribute_encoder": "shared linear-ReLU node and relation encoders",
+    "structural_encoder": "directed incoming/outgoing message passing with GRU updates",
+    "pair_classifier": "query, provenance, absolute-difference, and product pooled features",
+    "implementation_ownership": "AttackWeaver first-party reimplementation"
+  },
+  "hyperparameters": {
+    "hidden_dim": 32,
+    "layers": 3
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schema_version": "attackweaver.evaluation-plan.v1",
+  "seeds": [2026, 2027, 2028, 2029, 2030],
+  "effectiveness_aggregation": "mean-and-sample-standard-deviation",
+  "runtime_aggregation": "mean",
+  "resource_monitor": {
+    "host_rss": "required",
+    "cuda_peak_allocated": "required",
+    "cuda_peak_reserved": "required",
+    "nvidia_smi_peak_used_memory": "required",
+    "nvidia_smi_binary": "nvidia-smi",
+    "poll_interval_seconds": 0.05,
+    "cuda_device": 0
+  },
+  "sweeps": {
+    "gamma": [0.5, 0.75, 1.0, 1.5, 2.0],
+    "lambda": [0.1, 0.2, 0.3, 0.4, 0.5],
+    "threshold": [0.1, 0.2, 0.4, 0.6, 0.8],
+    "max_depth": [2, 4, 6, 8, 12],
+    "top_k": [3, 5, 7, 9, 12]
+  },
+  "rq7": {
+    "benign_camouflage": [30, 50],
+    "ioc_dilution": [30, 50]
+  }
+}

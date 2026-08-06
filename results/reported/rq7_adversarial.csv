@@ -1,0 +1,6 @@
+dataset,condition,level_percent,f1_mean_percent,f1_sample_std_percent,coverage_mean_percent,coverage_sample_std_percent,workload_reduction_mean_percent,workload_reduction_sample_std_percent,provenance_class,reproduction_path
+E3-Trace,None,0,97.75,0.17,91.29,0.04,57.85,0.02,manuscript_reported_aggregate,attackweaver aggregate-scenarios
+E3-Trace,Provenance Graph Camouflage,30,96.43,0.07,87.12,0.03,54.12,0.03,manuscript_reported_aggregate,attackweaver apply-benign-camouflage
+E3-Trace,Provenance Graph Camouflage,50,92.87,0.15,86.08,0.04,52.73,0.03,manuscript_reported_aggregate,attackweaver apply-benign-camouflage
+E3-Trace,Query Semantic Dilution,30,97.36,0.20,87.19,0.04,53.05,0.01,manuscript_reported_aggregate,attackweaver apply-ioc-dilution
+E3-Trace,Query Semantic Dilution,50,96.18,0.10,82.07,0.02,50.11,0.01,manuscript_reported_aggregate,attackweaver apply-ioc-dilution

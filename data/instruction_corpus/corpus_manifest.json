@@ -1,0 +1,177 @@
+{
+  "algorithm_version": "attackweaver-corpus-v1",
+  "artifact": "AttackWeaver paper-aligned instruction corpus",
+  "canonical_corpus_sha256": "3a054cbee37a91a523613f0567b26ba715187ca0436af8ef5fdfd8d4d78de397",
+  "construction": {
+    "coverage_determination": {
+      "output_records": 1127,
+      "source_records": 2246,
+      "strata": {
+        "aptsdataset|false": {
+          "input": 48,
+          "selected": 24
+        },
+        "aptsdataset|true": {
+          "input": 24,
+          "selected": 12
+        },
+        "otrf-security-datasets|false": {
+          "input": 122,
+          "selected": 61
+        },
+        "otrf-security-datasets|true": {
+          "input": 113,
+          "selected": 57
+        },
+        "splunk-attack-data|false": {
+          "input": 970,
+          "selected": 487
+        },
+        "splunk-attack-data|true": {
+          "input": 969,
+          "selected": 486
+        }
+      },
+      "stratification": "source_dataset x label"
+    },
+    "step_selection": {
+      "option_permutation_variants": 1292,
+      "output_records": 2788,
+      "source_records_preserved": 1496
+    }
+  },
+  "construction_used_unique_technique_count": 335,
+  "counts": {
+    "coverage_determination": 1127,
+    "step_selection": 2788
+  },
+  "inputs": {
+    "aptsdataset-scenario-summary.csv": {
+      "bytes": 61297,
+      "records": 24,
+      "sha256": "d0b88f1f1a4520c0dfd896643437d6c063931ca6bc0ede73cf47f6e2ccdce343"
+    },
+    "attack_path_coverage_determination.jsonl": {
+      "bytes": 1586293,
+      "records": 2246,
+      "sha256": "ba1a4a400f6e2e1683837a5fa61c6d446137ca78fe2c8ccb5799e91b7fedfd0d"
+    },
+    "attack_path_step_selection.jsonl": {
+      "bytes": 2083136,
+      "records": 1496,
+      "sha256": "8f5fb4fed08086a28ad7a0d0fb6dd654fb37dafa4d0b457e5f9acf775e6e80c9"
+    },
+    "dataset_construction_metadata.jsonl": {
+      "bytes": 5525957,
+      "records": 3742,
+      "sha256": "b44a65f878cc4c2cdfc182e3d5952175d45fa9bd831efccb7ec482736b99fe25"
+    },
+    "otrf-security-datasets-scenario-summary.csv": {
+      "bytes": 37173,
+      "records": 113,
+      "sha256": "34896d9a1e57216b14bd6ffbf1b4d8b79b14ace19d0559999b9fef8b676dcab1"
+    },
+    "splunk-attack-data-scenario-summary.csv": {
+      "bytes": 275141,
+      "records": 1331,
+      "sha256": "f8fa0ddb1a358fe59f92bbce472a1197bf88fe6282bf4686e572589139b7acca"
+    }
+  },
+  "leakage_validation": {
+    "evaluation_source_families": [
+      "atlas",
+      "darpa-e3",
+      "darpa-e5",
+      "optc"
+    ],
+    "explicit_evaluation_manifest": false,
+    "source_overlap_count": 0
+  },
+  "license_sources": [
+    {
+      "license": "CC-BY-4.0",
+      "license_reference": "APTsDataset/Readme.md#license",
+      "source_dataset": "aptsdataset",
+      "source_name": "APTsDataset"
+    },
+    {
+      "license": "MIT",
+      "license_reference": "Security-Datasets-repo/LICENSE",
+      "source_dataset": "otrf-security-datasets",
+      "source_name": "OTRF Security Datasets"
+    },
+    {
+      "license": "Apache-2.0",
+      "license_reference": "splunk-attack-data/LICENSE",
+      "source_dataset": "splunk-attack-data",
+      "source_name": "Splunk Attack Data"
+    }
+  ],
+  "mapping_catalog": {
+    "by_source_dataset": {
+      "aptsdataset": {
+        "construction_used_unique_technique_count": 92,
+        "mappings": 24,
+        "raw_unique_technique_count": 92,
+        "reports_with_techniques": 24,
+        "reports_without_techniques": 0
+      },
+      "otrf-security-datasets": {
+        "construction_used_unique_technique_count": 74,
+        "mappings": 113,
+        "raw_unique_technique_count": 75,
+        "reports_with_techniques": 113,
+        "reports_without_techniques": 0
+      },
+      "splunk-attack-data": {
+        "construction_used_unique_technique_count": 303,
+        "mappings": 1331,
+        "raw_unique_technique_count": 303,
+        "reports_with_techniques": 969,
+        "reports_without_techniques": 362
+      }
+    },
+    "construction_used_unique_technique_count": 335,
+    "raw_unique_technique_count": 336,
+    "report_log_mappings": 1468
+  },
+  "outputs": {
+    "attackweaver_instruction_corpus.jsonl": {
+      "bytes": 5185923,
+      "records": 3915,
+      "sha256": "0dcf79d2237a1b5ac0fa6fd6bfb4ab7b2e047b3ca01b31b4fd32fba31249b230"
+    },
+    "corpus_provenance.jsonl": {
+      "bytes": 4528280,
+      "records": 3915,
+      "sha256": "fa41dc44a538ed533e373c6371b4397626da7b779992b01648fb3f4792b48a08"
+    },
+    "report_log_mappings.jsonl": {
+      "bytes": 1002354,
+      "records": 1468,
+      "sha256": "05851ff971c62a0ecec4277cb0a68e85fa0f3339bf686fed90b6b8c5f1fd8bcc"
+    }
+  },
+  "raw_unique_technique_count": 336,
+  "seed": 2025,
+  "technique_normalization": {
+    "excluded_source_tokens": [
+      {
+        "reason": "upstream non-ATT&CK sentinel retained verbatim in source records and provenance but excluded from technique coverage",
+        "source_record_references": 3,
+        "technique_id": "T0000"
+      }
+    ],
+    "inclusion_rule": "^T[1-9][0-9]{3}(?:\\.[0-9]{3})?$",
+    "preservation_policy": "source evidence is never rewritten or discarded; normalization changes only the reported ATT&CK coverage count",
+    "retained_cross_domain_identifiers": [
+      {
+        "authority": "https://attack.mitre.org/techniques/T1628/003/",
+        "domain": "MITRE ATT&CK Mobile",
+        "name": "Hide Artifacts: Conceal Multimedia Files",
+        "technique_id": "T1628.003"
+      }
+    ]
+  },
+  "total": 3915
+}

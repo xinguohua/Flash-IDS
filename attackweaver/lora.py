@@ -1,8 +1,7 @@
-"""Reproducible data/configuration contract for the paper's LoRA stage.
+"""Reproducible data and configuration contract for AttackWeaver LoRA.
 
-The final instruction corpus and adapter are not present in the public
-artifact. This module validates a supplied corpus and records the choices the
-manuscript leaves unspecified; it deliberately does not fabricate samples.
+This module validates a versioned instruction corpus, enforces evaluation
+separation, and records every training choice needed to build an adapter.
 """
 
 from __future__ import annotations

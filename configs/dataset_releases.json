@@ -1,0 +1,223 @@
+{
+  "schema_version": "attackweaver.dataset-releases.v1",
+  "datasets": {
+    "e3-trace": {
+      "display_name": "DARPA Transparent Computing E3 Trace",
+      "engagement": "E3",
+      "producer": "Trace",
+      "parser": "darpa_cdm_avro_jsonl",
+      "schema": "cdm18",
+      "namespace": "darpa-e3-trace",
+      "file_suffixes": [".json", ".jsonl"],
+      "source_selection": "caller_supplied_exact_files",
+      "slice": {
+        "range_field": "timestamp",
+        "range_semantics": "start_inclusive_end_exclusive",
+        "include_exclude_fields": {
+          "action": "datum.com.bbn.tc.schema.avro.cdm18.Event.type",
+          "actor_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.subject",
+          "actor_type": "resolved UUID type from the CDM entity pass",
+          "host_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.hostId",
+          "native_event_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.uuid",
+          "object_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.predicateObject or predicateObject2",
+          "object_slot": "predicateObject or predicateObject2",
+          "object_type": "resolved UUID type from the CDM entity pass",
+          "sequence": "datum.com.bbn.tc.schema.avro.cdm18.Event.sequence",
+          "source_path": "source-root-relative file path",
+          "source_record_number": "one-based physical JSONL line number",
+          "timestamp": "datum.com.bbn.tc.schema.avro.cdm18.Event.timestampNanos"
+        }
+      }
+    },
+    "e3-theia": {
+      "display_name": "DARPA Transparent Computing E3 Theia",
+      "engagement": "E3",
+      "producer": "Theia",
+      "parser": "darpa_cdm_avro_jsonl",
+      "schema": "cdm18",
+      "namespace": "darpa-e3-theia",
+      "file_suffixes": [".json", ".jsonl"],
+      "source_selection": "caller_supplied_exact_files",
+      "slice": {
+        "range_field": "timestamp",
+        "range_semantics": "start_inclusive_end_exclusive",
+        "include_exclude_fields": {
+          "action": "datum.com.bbn.tc.schema.avro.cdm18.Event.type",
+          "actor_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.subject",
+          "actor_type": "resolved UUID type from the CDM entity pass",
+          "host_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.hostId",
+          "native_event_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.uuid",
+          "object_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.predicateObject or predicateObject2",
+          "object_slot": "predicateObject or predicateObject2",
+          "object_type": "resolved UUID type from the CDM entity pass",
+          "sequence": "datum.com.bbn.tc.schema.avro.cdm18.Event.sequence",
+          "source_path": "source-root-relative file path",
+          "source_record_number": "one-based physical JSONL line number",
+          "timestamp": "datum.com.bbn.tc.schema.avro.cdm18.Event.timestampNanos"
+        }
+      }
+    },
+    "e3-cadets": {
+      "display_name": "DARPA Transparent Computing E3 Cadets",
+      "engagement": "E3",
+      "producer": "Cadets",
+      "parser": "darpa_cdm_avro_jsonl",
+      "schema": "cdm18",
+      "namespace": "darpa-e3-cadets",
+      "file_suffixes": [".json", ".jsonl"],
+      "source_selection": "caller_supplied_exact_files",
+      "slice": {
+        "range_field": "timestamp",
+        "range_semantics": "start_inclusive_end_exclusive",
+        "include_exclude_fields": {
+          "action": "datum.com.bbn.tc.schema.avro.cdm18.Event.type",
+          "actor_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.subject",
+          "actor_type": "resolved UUID type from the CDM entity pass",
+          "host_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.hostId",
+          "native_event_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.uuid",
+          "object_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.predicateObject or predicateObject2",
+          "object_slot": "predicateObject or predicateObject2",
+          "object_type": "resolved UUID type from the CDM entity pass",
+          "sequence": "datum.com.bbn.tc.schema.avro.cdm18.Event.sequence",
+          "source_path": "source-root-relative file path",
+          "source_record_number": "one-based physical JSONL line number",
+          "timestamp": "datum.com.bbn.tc.schema.avro.cdm18.Event.timestampNanos"
+        }
+      }
+    },
+    "e3-clearscope": {
+      "display_name": "DARPA Transparent Computing E3 ClearScope",
+      "engagement": "E3",
+      "producer": "ClearScope",
+      "parser": "darpa_cdm_avro_jsonl",
+      "schema": "cdm18",
+      "namespace": "darpa-e3-clearscope",
+      "file_suffixes": [".json", ".jsonl"],
+      "source_selection": "caller_supplied_exact_files",
+      "slice": {
+        "range_field": "timestamp",
+        "range_semantics": "start_inclusive_end_exclusive",
+        "include_exclude_fields": {
+          "action": "datum.com.bbn.tc.schema.avro.cdm18.Event.type",
+          "actor_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.subject",
+          "actor_type": "resolved UUID type from the CDM entity pass",
+          "host_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.hostId",
+          "native_event_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.uuid",
+          "object_id": "datum.com.bbn.tc.schema.avro.cdm18.Event.predicateObject or predicateObject2",
+          "object_slot": "predicateObject or predicateObject2",
+          "object_type": "resolved UUID type from the CDM entity pass",
+          "sequence": "datum.com.bbn.tc.schema.avro.cdm18.Event.sequence",
+          "source_path": "source-root-relative file path",
+          "source_record_number": "one-based physical JSONL line number",
+          "timestamp": "datum.com.bbn.tc.schema.avro.cdm18.Event.timestampNanos"
+        }
+      }
+    },
+    "e5-theia": {
+      "display_name": "DARPA Transparent Computing E5 Theia",
+      "engagement": "E5",
+      "producer": "Theia",
+      "parser": "darpa_cdm_avro_jsonl",
+      "schema": "cdm20",
+      "namespace": "darpa-e5-theia",
+      "file_suffixes": [".json", ".jsonl"],
+      "source_selection": "caller_supplied_exact_files",
+      "slice": {
+        "range_field": "timestamp",
+        "range_semantics": "start_inclusive_end_exclusive",
+        "include_exclude_fields": {
+          "action": "datum.com.bbn.tc.schema.avro.cdm20.Event.type",
+          "actor_id": "datum.com.bbn.tc.schema.avro.cdm20.Event.subject",
+          "actor_type": "resolved UUID type from the CDM entity pass",
+          "host_id": "datum.com.bbn.tc.schema.avro.cdm20.Event.hostId",
+          "native_event_id": "datum.com.bbn.tc.schema.avro.cdm20.Event.uuid",
+          "object_id": "datum.com.bbn.tc.schema.avro.cdm20.Event.predicateObject or predicateObject2",
+          "object_slot": "predicateObject or predicateObject2",
+          "object_type": "resolved UUID type from the CDM entity pass",
+          "sequence": "datum.com.bbn.tc.schema.avro.cdm20.Event.sequence",
+          "source_path": "source-root-relative file path",
+          "source_record_number": "one-based physical JSONL line number",
+          "timestamp": "datum.com.bbn.tc.schema.avro.cdm20.Event.timestampNanos"
+        }
+      }
+    },
+    "e5-cadets": {
+      "display_name": "DARPA Transparent Computing E5 Cadets",
+      "engagement": "E5",
+      "producer": "Cadets",
+      "parser": "darpa_cdm_avro_jsonl",
+      "schema": "cdm20",
+      "namespace": "darpa-e5-cadets",
+      "file_suffixes": [".json", ".jsonl"],
+      "source_selection": "caller_supplied_exact_files",
+      "slice": {
+        "range_field": "timestamp",
+        "range_semantics": "start_inclusive_end_exclusive",
+        "include_exclude_fields": {
+          "action": "datum.com.bbn.tc.schema.avro.cdm20.Event.type",
+          "actor_id": "datum.com.bbn.tc.schema.avro.cdm20.Event.subject",
+          "actor_type": "resolved UUID type from the CDM entity pass",
+          "host_id": "datum.com.bbn.tc.schema.avro.cdm20.Event.hostId",
+          "native_event_id": "datum.com.bbn.tc.schema.avro.cdm20.Event.uuid",
+          "object_id": "datum.com.bbn.tc.schema.avro.cdm20.Event.predicateObject or predicateObject2",
+          "object_slot": "predicateObject or predicateObject2",
+          "object_type": "resolved UUID type from the CDM entity pass",
+          "sequence": "datum.com.bbn.tc.schema.avro.cdm20.Event.sequence",
+          "source_path": "source-root-relative file path",
+          "source_record_number": "one-based physical JSONL line number",
+          "timestamp": "datum.com.bbn.tc.schema.avro.cdm20.Event.timestampNanos"
+        }
+      }
+    },
+    "optc": {
+      "display_name": "Operationally Transparent Cyber OpTC",
+      "engagement": "OpTC",
+      "producer": "Five Directions",
+      "parser": "optc_jsonl_csv",
+      "schema": "ecar",
+      "namespace": "optc",
+      "file_suffixes": [".csv", ".json", ".jsonl"],
+      "source_selection": "caller_supplied_exact_files",
+      "slice": {
+        "range_field": "timestamp",
+        "range_semantics": "start_inclusive_end_exclusive",
+        "include_exclude_fields": {
+          "action": "action",
+          "actor_id": "actorID",
+          "actor_type": "actor_type",
+          "hostname": "hostname",
+          "native_event_id": "id",
+          "object_id": "objectID",
+          "object_type": "object",
+          "source_path": "source-root-relative file path",
+          "source_record_number": "one-based JSONL line or CSV data-record number",
+          "timestamp": "timestamp"
+        }
+      }
+    },
+    "atlas": {
+      "display_name": "ATLAS Attack Dataset",
+      "engagement": "ATLAS",
+      "producer": "Purdue Security Lab",
+      "parser": "atlas_dot",
+      "schema": "atlas-dot",
+      "namespace": "atlas",
+      "file_suffixes": [".dot"],
+      "source_selection": "caller_supplied_exact_files",
+      "slice": {
+        "range_field": "timestamp",
+        "range_semantics": "start_inclusive_end_exclusive",
+        "include_exclude_fields": {
+          "action": "edge attribute type",
+          "actor_id": "DOT edge source identifier",
+          "actor_type": "source node attribute type",
+          "object_id": "DOT edge target identifier",
+          "object_type": "target node attribute type",
+          "source_path": "source-root-relative file path",
+          "source_record_number": "one-based parsed DOT statement number",
+          "timestamp": "edge attribute timestamp"
+        }
+      }
+    }
+  }
+}

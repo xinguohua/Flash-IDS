@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "attackweaver-reproduction"
-version = "0.1.0"
-description = "Paper-derived reference implementation of AttackWeaver"
+version = "1.0.0"
+description = "Implementation of AttackWeaver provenance-based threat hunting"
 readme = "README.md"
 requires-python = ">=3.9,<3.13"
 dependencies = [
@@ -23,6 +23,7 @@ training = [
   "peft>=0.14,<1",
   "transformers>=4.48,<5",
 ]
+experiments = ["psutil>=5.9,<8"]
 test = ["pytest>=8,<9"]
 
 [project.scripts]

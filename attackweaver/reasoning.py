@@ -42,7 +42,9 @@ class ObservedTriple:
     relation: str
     target: str
     timestamp: Optional[float] = None
-    score: float = 0.0
+    relation_importance_score: float = 0.0
+    source_entity_importance_score: float = 0.0
+    target_entity_importance_score: float = 0.0
 
     def __post_init__(self) -> None:
         _require_text(self.edge_id, "edge_id")
@@ -51,7 +53,23 @@ class ObservedTriple:
         _require_text(self.target, "target")
         if self.timestamp is not None:
             _require_finite(self.timestamp, "timestamp")
-        _require_finite(self.score, "score")
+        _require_finite(
+            self.relation_importance_score, "relation_importance_score"
+        )
+        _require_finite(
+            self.source_entity_importance_score,
+            "source_entity_importance_score",
+        )
+        _require_finite(
+            self.target_entity_importance_score,
+            "target_entity_importance_score",
+        )
+
+    @property
+    def score(self) -> float:
+        """Compatibility alias used by deterministic ranking code."""
+
+        return self.relation_importance_score
 
 
 @dataclass(frozen=True)

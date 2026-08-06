@@ -1,0 +1,7 @@
+audit_log_volume_gb,partition_time_seconds,search_time_seconds,reconstruction_time_seconds,partition_host_memory_gb,search_gpu_memory_gb,reconstruction_gpu_memory_gb,provenance_class,reproduction_path
+10,67.8,32.4,37.2,12.4,4.5,29.4,manuscript_reported_aggregate,attackweaver paper-suite RQ5 scalability
+20,111.6,56.6,49.8,20.1,5.4,30.1,manuscript_reported_aggregate,attackweaver paper-suite RQ5 scalability
+30,154.9,73.1,60.9,28.5,6.2,30.8,manuscript_reported_aggregate,attackweaver paper-suite RQ5 scalability
+40,197.2,87.6,70.4,36.8,6.9,31.5,manuscript_reported_aggregate,attackweaver paper-suite RQ5 scalability
+50,239.8,100.9,78.8,45.2,7.5,32.2,manuscript_reported_aggregate,attackweaver paper-suite RQ5 scalability
+60,275.6,113.4,86.3,52.7,7.9,32.9,manuscript_reported_aggregate,attackweaver paper-suite RQ5 scalability

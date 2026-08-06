@@ -18,6 +18,7 @@ from attackweaver.training import (
     PAPER_GNN_LEARNING_RATE,
     PAPER_GNN_OPTIMIZER,
     PAPER_GNN_TRAINING_STEPS,
+    load_matcher_checkpoint,
 )
 
 
@@ -169,3 +170,24 @@ def test_batch_factory_exhaustion_and_invalid_values_fail_closed() -> None:
     with pytest.raises(MatchingBatchError, match="invalid value"):
         trainer.fit(lambda _: None)  # type: ignore[arg-type,return-value]
     assert trainer.current_step == 0
+
+
+def test_inference_checkpoint_loader_requires_completed_training(tmp_path) -> None:
+    trainer = MatchingTrainer(_model(), MatchingTrainingConfig(seed=71))
+    checkpoint = tmp_path / "matching-inference.pt"
+    trainer.save_checkpoint(checkpoint)
+
+    with pytest.raises(MatchingCheckpointError, match="completed 500,000-step"):
+        load_matcher_checkpoint(checkpoint)
+
+    restored = load_matcher_checkpoint(checkpoint, require_complete=False)
+    assert isinstance(restored, AttackWeaverMatcher)
+    assert restored.training is False
+    _assert_same_model(restored, trainer.model)
+
+    state = dict(trainer.state_dict())
+    state["current_step"] = PAPER_GNN_TRAINING_STEPS
+    torch.save(state, checkpoint)
+    completed = load_matcher_checkpoint(checkpoint)
+    assert completed.training is False
+    _assert_same_model(completed, trainer.model)

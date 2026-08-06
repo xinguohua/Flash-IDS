@@ -21,8 +21,10 @@ from attackweaver.pipeline import (
     execute_reasoning,
     ground_reasoning_inputs,
     induced_community_subgraph,
+    simplify_grounded_graph,
     tensorize_graph,
 )
+from attackweaver.simplification import SimplificationConfig
 
 
 def _events():
@@ -235,6 +237,20 @@ def test_match_output_is_bound_to_both_same_shaped_input_graphs() -> None:
         output, first_tensor, second_tensor, require_match=False
     )
     assert {triple.edge_id for triple in grounded.observed_triples} == {"second-1"}
+    grounded_triple = grounded.observed_triples[0]
+    provenance_node_scores = {
+        node_id: float(output.node_anchor_scores[index])
+        for index, node_id in enumerate(second_tensor.node_ids)
+    }
+    assert grounded_triple.relation_importance_score == pytest.approx(
+        float(output.edge_probabilities[0])
+    )
+    assert grounded_triple.source_entity_importance_score == pytest.approx(
+        provenance_node_scores[grounded_triple.source]
+    )
+    assert grounded_triple.target_entity_importance_score == pytest.approx(
+        provenance_node_scores[grounded_triple.target]
+    )
 
     with pytest.raises(PipelineAlignmentError, match="fingerprint"):
         ground_reasoning_inputs(
@@ -286,3 +302,29 @@ def test_numeric_and_iso_timestamps_are_normalized_without_changing_identity() -
                 ),
             )
         )
+
+
+def test_grounded_simplification_rewrites_merged_endpoints_and_keeps_event_ids() -> None:
+    evidence = build_grounded_graph(
+        (
+            IdentifiedAuditEvent("one", "p1", "PROCESS", "f", "FILE", "write", 1),
+            IdentifiedAuditEvent("two", "p2", "PROCESS", "f", "FILE", "write", 2),
+        )
+    )
+    simplified, manifest = simplify_grounded_graph(
+        evidence,
+        SimplificationConfig(remove_read_only_initialization=False),
+        node_attributes={
+            stable_entity_id("p1", "PROCESS"): {"role": "worker"},
+            stable_entity_id("p2", "PROCESS"): {"role": "worker"},
+        },
+    )
+    assert len(simplified.graph.edges) == 1
+    assert simplified.graph.edges[0].count == 2
+    assert simplified.edge_event_ids == (("one", "two"),)
+    assert {triple.edge_id for triple in simplified.observed_triples} == {"one", "two"}
+    assert len({triple.source for triple in simplified.observed_triples}) == 1
+    assert manifest.node_merges[0].members == (
+        stable_entity_id("p1", "PROCESS"),
+        stable_entity_id("p2", "PROCESS"),
+    )

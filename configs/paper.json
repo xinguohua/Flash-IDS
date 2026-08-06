@@ -1,26 +1,57 @@
 {
-  "paper": "AttackWeaver TDSC working manuscript",
+  "schema_version": "attackweaver.paper-run.v1",
+  "paper": "AttackWeaver: Match then Reason through GNN-LLM Synergy for Provenance-based Threat Hunting",
+  "seed": 2026,
+  "graph_construction": {
+    "namespace": "dataset-scenario",
+    "prune_self_loops": true,
+    "maintenance_relations": ["LOG_CLEANUP", "MAINTENANCE"],
+    "unknown_relation_direction": "reject"
+  },
   "graph_simplification": {
-    "exact_same_type_parallel_edge_merge": true,
-    "self_loop_pruning": true,
-    "maintenance_relation_allowlist": null,
-    "functional_node_equivalence_rule": null,
-    "nonessential_node_rule": null,
-    "graph_isomorphism_hashing_scope": null,
-    "status": "unspecified rules must be supplied by the reproducer"
+    "executable_config": "configs/simplification.json",
+    "parallel_edge_merge": "same-head-relation-tail",
+    "functional_equivalence": {
+      "required_attributes": ["executable", "command_line", "parent", "remote_endpoint"],
+      "minor_attributes": ["pid", "start_time"],
+      "connection_signature": "typed-directed-upstream-and-downstream",
+      "representative": "earliest-timestamp-then-canonical-id"
+    },
+    "nonessential_nodes": {
+      "remove_isolated": true,
+      "remove_read_only_initialization_files": true
+    },
+    "graph_isomorphism_hashing": {
+      "scope": "weakly-connected-components",
+      "iterations": 3,
+      "node_label": "entity-type-and-functional-attributes",
+      "edge_label": "relation-and-direction",
+      "collision_policy": "verify-exact-typed-directed-isomorphism"
+    }
   },
   "partition": {
+    "algorithm": "Leiden",
     "base_weight": 1.0,
-    "base_weight_status": "normalization; the manuscript leaves W_base unspecified",
     "gamma": 1.0,
-    "seed": null
+    "seed": 2026
   },
   "embedding": {
     "method": "TransE",
-    "dimension": null,
-    "fit_scope": null,
-    "out_of_vocabulary_policy": null,
-    "status": "must be specified by the reproducer"
+    "embedding_dim": 32,
+    "learning_rate": 0.001,
+    "epochs": 100,
+    "batch_size": 1024,
+    "margin": 1.0,
+    "negatives_per_positive": 1,
+    "p_norm": 1,
+    "seed": 2026,
+    "weight_decay": 0.0,
+    "normalize_entities": true,
+    "corrupt_head_probability": 0.5,
+    "init_bound": 1.0606601717798212,
+    "fit_scope": "all-unlabeled-provenance-and-query-graphs",
+    "out_of_vocabulary_policy": "reject",
+    "device": "cuda"
   },
   "matching": {
     "layers": 5,
@@ -28,32 +59,101 @@
     "edge_state_dim": 16,
     "selection_weight_lambda": 0.3,
     "match_threshold": 0.4,
-    "relaxed_bernoulli_temperature": null
-  },
-  "reasoning": {
-    "top_k": 7,
-    "max_depth": 6,
-    "temperature": 0,
-    "top_p": 1,
-    "max_output_tokens": 1024
+    "relaxed_bernoulli_temperature": 0.5
   },
   "gnn_training": {
     "optimizer": "Adam",
     "learning_rate": 0.0001,
     "batch_size": 20,
-    "steps": 500000
+    "steps": 500000,
+    "seed": 2026,
+    "pair_labeler": "typed-directed-vf2-or-three-reviewer-consensus",
+    "split": "chronological-8-1-1"
+  },
+  "graph_pair_construction": {
+    "query_bfs": "configs/bfs_query.json",
+    "candidate_bfs": "configs/bfs_candidate.json",
+    "benign_label": "configs/vf2_label.json",
+    "report_label": "configs/report_pair_label.json",
+    "release_target_nodes": 20,
+    "sampling": "connected-weak-bfs-with-induced-edges",
+    "training_source": "benign-derived-only",
+    "evaluation_sources": ["benign-derived-test", "report-derived"]
+  },
+  "rq2_explainers": {
+    "gnnexplainer": "configs/explainers/gnnexplainer.json",
+    "pgexplainer": "configs/explainers/pgexplainer.json",
+    "cgib": "configs/explainers/cgib.json",
+    "metric": "edge-roc-auc",
+    "runs": 5
+  },
+  "rq1_baselines": {
+    "methods": ["Poirot", "DeepHunter", "ProvG-Searcher", "APT-CGLP", "IsoNet++"],
+    "config_directory": "configs/baselines",
+    "training": "configs/baselines/training.json",
+    "optimizer_steps": 500000
+  },
+  "rq3_ablations": {
+    "runtime": "configs/ablations.json",
+    "full_configuration_points": 1,
+    "single_factor_points": 10,
+    "total_points": 11
+  },
+  "reasoning": {
+    "top_k": 7,
+    "max_depth": 6,
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "max_output_tokens": 1024
+  },
+  "reasoning_backends": {
+    "default": "local-qwen2.5-14b-lora",
+    "local_training": "configs/lora_qwen2.5-14b.json",
+    "zero_shot_gpt4o": "configs/gpt4o_2024-11-20.json",
+    "shared_prompt_contract": "strict-json-grounded-edge-selection-and-coverage"
   },
   "lora": {
-    "base_model": "Qwen2.5-14B",
+    "base_model_id": "Qwen/Qwen2.5-14B",
+    "base_model_revision": "97e1e76335b7017d8f67c08a19d103c0504298c9",
+    "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+    "seed": 2026,
+    "max_length": 2048,
+    "per_device_batch_size": 1,
+    "gradient_accumulation_steps": 8,
     "rank": 8,
     "learning_rate": 0.0001,
-    "epochs": 5,
-    "target_modules": null
+    "epochs": 5
   },
   "instruction_data": {
+    "construction_seed": 2025,
     "step_selection": 2788,
     "coverage_determination": 1127,
     "total": 3915,
-    "included_in_repository": false
+    "report_log_mappings": 1468,
+    "path": "data/instruction_corpus/attackweaver_instruction_corpus.jsonl",
+    "manifest": "data/instruction_corpus/corpus_manifest.json"
+  },
+  "evaluation_assets": {
+    "public_dataset_registry": "configs/public_datasets.json",
+    "scenario_registry": "configs/paper_scenarios.json",
+    "annotation_catalog": "data/ground_truth/catalog/annotation_manifest.json",
+    "scenario_count": 26,
+    "ground_truth_source_files": 51,
+    "evaluation_ready_source_files": 50
+  },
+  "evaluation": {
+    "datasets": ["DARPA-E3", "DARPA-E5", "ATLAS", "OpTC"],
+    "runs": 5,
+    "seeds": [2026, 2027, 2028, 2029, 2030],
+    "standard_deviation": "sample",
+    "sensitivity_dataset": "DARPA-E3-Trace",
+    "sweeps": {
+      "gamma": [0.5, 0.75, 1.0, 1.5, 2.0],
+      "lambda": [0.1, 0.2, 0.3, 0.4, 0.5],
+      "threshold": [0.1, 0.2, 0.4, 0.6, 0.8],
+      "max_depth": [2, 4, 6, 8, 12],
+      "top_k": [3, 5, 7, 9, 12]
+    },
+    "adversarial_percentages": [30, 50]
   }
 }

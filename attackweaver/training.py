@@ -19,6 +19,7 @@ from typing import Callable, Mapping, Optional, Tuple, Union
 import torch
 from torch import Tensor
 
+from .config import MatchingConfig
 from .matching import AttackWeaverMatcher, GraphTensor, MatchingLoss
 
 
@@ -526,6 +527,112 @@ class MatchingTrainer:
         self.load_state_dict(state)
 
 
+def load_matcher_checkpoint(
+    path: Union[str, Path],
+    *,
+    device: str = "cpu",
+    require_complete: bool = True,
+) -> AttackWeaverMatcher:
+    """Restore a matcher for inference from a versioned trainer checkpoint.
+
+    The loader reconstructs the model exclusively from the immutable contract
+    stored by :class:`MatchingTrainer`, verifies its parameter declaration,
+    and uses PyTorch's restricted ``weights_only`` unpickler.  By default only
+    a checkpoint at the manuscript's 500,000th optimization step is accepted.
+    """
+
+    try:
+        state = torch.load(Path(path), map_location="cpu", weights_only=True)
+    except (OSError, RuntimeError, TypeError) as error:
+        raise MatchingCheckpointError(
+            f"matching checkpoint cannot be loaded safely: {error}"
+        ) from error
+    required = {
+        "version",
+        "training_config",
+        "model_contract",
+        "optimizer_contract",
+        "current_step",
+        "model_state",
+        "optimizer_state",
+        "rng_state",
+    }
+    if not isinstance(state, Mapping) or set(state) != required:
+        raise MatchingCheckpointError("checkpoint has an invalid top-level schema")
+    if state["version"] != MatchingTrainer.STATE_VERSION:
+        raise MatchingCheckpointError("unsupported matching checkpoint version")
+
+    training_payload = state["training_config"]
+    contract = state["model_contract"]
+    if not isinstance(training_payload, Mapping) or not isinstance(contract, Mapping):
+        raise MatchingCheckpointError("checkpoint contracts must be mappings")
+    try:
+        training_config = MatchingTrainingConfig(**dict(training_payload))
+    except (TypeError, ValueError) as error:
+        raise MatchingCheckpointError("checkpoint training contract is invalid") from error
+    contract_fields = {
+        "class",
+        "node_feature_dim",
+        "edge_feature_dim",
+        "matching_config",
+        "parameters",
+    }
+    if set(contract) != contract_fields:
+        raise MatchingCheckpointError("checkpoint model contract is invalid")
+    if contract["class"] != (
+        "attackweaver.matching.AttackWeaverMatcher"
+    ):
+        raise MatchingCheckpointError("checkpoint model class is not AttackWeaverMatcher")
+    matching_payload = contract["matching_config"]
+    if not isinstance(matching_payload, Mapping):
+        raise MatchingCheckpointError("checkpoint matching configuration is invalid")
+    try:
+        matching_config = MatchingConfig(**dict(matching_payload))
+        node_feature_dim = int(contract["node_feature_dim"])
+        edge_feature_dim = int(contract["edge_feature_dim"])
+    except (TypeError, ValueError, OverflowError) as error:
+        raise MatchingCheckpointError("checkpoint model dimensions are invalid") from error
+    if node_feature_dim <= 0 or edge_feature_dim <= 0:
+        raise MatchingCheckpointError("checkpoint model dimensions must be positive")
+
+    model = AttackWeaverMatcher(
+        node_feature_dim=node_feature_dim,
+        edge_feature_dim=edge_feature_dim,
+        config=matching_config,
+    )
+    declared_parameters = tuple(
+        (name, tuple(parameter.shape), str(parameter.dtype))
+        for name, parameter in model.named_parameters()
+    )
+    if tuple(contract["parameters"]) != declared_parameters:
+        raise MatchingCheckpointError("checkpoint parameter contract does not match")
+    model_state = state["model_state"]
+    if not isinstance(model_state, Mapping):
+        raise MatchingCheckpointError("checkpoint model state must be a mapping")
+    try:
+        model.load_state_dict(model_state, strict=True)  # type: ignore[arg-type]
+    except (RuntimeError, TypeError, ValueError) as error:
+        raise MatchingCheckpointError("checkpoint model tensors do not match") from error
+    current_step = state["current_step"]
+    if isinstance(current_step, bool) or not isinstance(current_step, int):
+        raise MatchingCheckpointError("checkpoint current_step is invalid")
+    if not 0 <= current_step <= training_config.total_steps:
+        raise MatchingCheckpointError("checkpoint current_step is invalid")
+    if require_complete and current_step != training_config.total_steps:
+        raise MatchingCheckpointError(
+            "inference requires the completed 500,000-step matching checkpoint"
+        )
+    try:
+        target = torch.device(device)
+    except (TypeError, RuntimeError) as error:
+        raise MatchingCheckpointError("inference device is invalid") from error
+    if target.type == "cuda" and not torch.cuda.is_available():
+        raise MatchingCheckpointError("CUDA inference requested without CUDA")
+    if target.type not in {"cpu", "cuda"}:
+        raise MatchingCheckpointError("matching inference supports cpu or cuda")
+    return model.to(target).eval()
+
+
 __all__ = [
     "BatchFactory",
     "BatchFactoryExhaustedError",
@@ -537,6 +644,7 @@ __all__ = [
     "MatchingTrainingConfig",
     "MatchingTrainingError",
     "MatchingTrainingSummary",
+    "load_matcher_checkpoint",
     "PAPER_GNN_BATCH_SIZE",
     "PAPER_GNN_LEARNING_RATE",
     "PAPER_GNN_OPTIMIZER",

@@ -1,0 +1,31 @@
+{
+  "schema_version": "attackweaver.baseline-config.v1",
+  "method": "Poirot",
+  "seed": 2026,
+  "node_feature_dim": 32,
+  "edge_feature_dim": 32,
+  "threshold": 0.5,
+  "algorithm_provenance": {
+    "method_name": "Poirot",
+    "paper_citation_key": "milajerdi2019poirot",
+    "paper_title": "Poirot: Aligning attack behavior with kernel audit records for cyber threat hunting",
+    "publication_year": 2019,
+    "implementation_origin": "independent_attackweaver_reimplementation",
+    "implementation_basis": "paper_algorithm_contract",
+    "source_description": "Paper-described compared-method family: IOC-aware provenance reconstruction by node, relation, and path alignment."
+  },
+  "release_implementation_choices": {
+    "scope": "first-party executable paper-compatibility baseline",
+    "node_identity": "caller-supplied GraphTensor node type and feature vector",
+    "relation_alignment": "typed endpoint compatibility plus cosine edge-feature similarity",
+    "path_alignment": "directed endpoint-type reachability up to the configured hop count",
+    "implementation_ownership": "AttackWeaver first-party reimplementation"
+  },
+  "hyperparameters": {
+    "path_hops": 3,
+    "ioc_feature_index": 0,
+    "node_weight": 0.4,
+    "relation_weight": 0.35,
+    "path_weight": 0.25
+  }
+}

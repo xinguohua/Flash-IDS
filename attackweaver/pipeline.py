@@ -15,7 +15,7 @@ import hashlib
 import json
 import math
 from types import MappingProxyType
-from typing import Iterable, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Iterable, Mapping, Optional, Sequence, Tuple, Union
 
 import torch
 from torch import Tensor
@@ -39,6 +39,11 @@ from .reasoning import (
     ObservedTriple,
     ReasoningBackend,
     ReasoningResult,
+)
+from .simplification import (
+    SimplificationConfig,
+    SimplificationManifest,
+    simplify_graph,
 )
 
 
@@ -289,6 +294,76 @@ def build_grounded_canonical_graph(
 
 # Short alias for orchestration code.
 build_grounded_graph = build_grounded_canonical_graph
+
+
+def simplify_grounded_graph(
+    evidence: GroundedCanonicalGraph,
+    config: Optional[SimplificationConfig] = None,
+    *,
+    node_attributes: Optional[Mapping[str, Mapping[str, Any]]] = None,
+) -> Tuple[GroundedCanonicalGraph, SimplificationManifest]:
+    """Simplify a canonical graph while retaining every surviving event ID.
+
+    Node merges rewrite the endpoints of the corresponding observed triples;
+    filtered edges move their raw IDs into ``dropped_event_ids``.  The output
+    is validated by :class:`GroundedCanonicalGraph`, including the invariant
+    that each aggregated edge count equals its concrete event-ID population.
+    """
+
+    if not isinstance(evidence, GroundedCanonicalGraph):
+        raise TypeError("evidence must be a GroundedCanonicalGraph")
+    simplified = simplify_graph(
+        evidence.graph, config, node_attributes=node_attributes
+    )
+    representatives = simplified.manifest.representative_by_node
+    output_keys = {_edge_key(edge) for edge in simplified.graph.edges}
+    original_by_id = evidence.observed_by_id
+    ids_by_key = {key: [] for key in output_keys}
+    rewritten = {}
+    newly_dropped = []
+
+    for edge, event_ids in zip(evidence.graph.edges, evidence.edge_event_ids):
+        head = representatives.get(edge.head)
+        tail = representatives.get(edge.tail)
+        key = (
+            None
+            if head is None or tail is None
+            else CanonicalTriple(head, edge.relation, tail)
+        )
+        if key is None or key not in output_keys:
+            newly_dropped.extend(event_ids)
+            continue
+        ids_by_key[key].extend(event_ids)
+        for event_id in event_ids:
+            original = original_by_id[event_id]
+            rewritten[event_id] = ObservedTriple(
+                edge_id=original.edge_id,
+                source=head,
+                relation=original.relation,
+                target=tail,
+                timestamp=original.timestamp,
+                relation_importance_score=original.relation_importance_score,
+                source_entity_importance_score=(
+                    original.source_entity_importance_score
+                ),
+                target_entity_importance_score=(
+                    original.target_entity_importance_score
+                ),
+            )
+
+    edge_event_ids = tuple(
+        tuple(sorted(ids_by_key[_edge_key(edge)]))
+        for edge in simplified.graph.edges
+    )
+    grounded = GroundedCanonicalGraph(
+        graph=simplified.graph,
+        observed_triples=tuple(rewritten[event_id] for event_id in sorted(rewritten)),
+        edge_event_ids=edge_event_ids,
+        dropped_event_ids=tuple(
+            sorted(set(evidence.dropped_event_ids).union(newly_dropped))
+        ),
+    )
+    return grounded, simplified.manifest
 
 
 def induced_community_subgraph(
@@ -847,7 +922,9 @@ def matching_output_to_reasoning_inputs(
                 raise PipelineAlignmentError(
                     "reasoning conversion would invent or reverse an event"
                 )
-            grounded_events.append(replace(original, score=score))
+            grounded_events.append(
+                replace(original, relation_importance_score=score)
+            )
 
     grounded_events.sort(key=lambda triple: triple.edge_id)
     incident_nodes = {
@@ -856,10 +933,22 @@ def matching_output_to_reasoning_inputs(
         for node_id in (triple.source, triple.target)
     }
     node_scores = output.node_anchor_scores.detach().cpu().tolist()
+    node_score_by_id = {
+        node_id: float(node_scores[index])
+        for index, node_id in enumerate(provenance.node_ids)
+    }
+    grounded_events = [
+        replace(
+            triple,
+            source_entity_importance_score=node_score_by_id[triple.source],
+            target_entity_importance_score=node_score_by_id[triple.target],
+        )
+        for triple in grounded_events
+    ]
     anchors = tuple(
         sorted(
             (
-                AnchorEntity(node_id, float(node_scores[index]))
+                AnchorEntity(node_id, node_score_by_id[node_id])
                 for index, node_id in enumerate(provenance.node_ids)
                 if node_id in incident_nodes
             ),
@@ -923,6 +1012,7 @@ __all__ = [
     "matching_output_to_reasoning_inputs",
     "run_match",
     "run_reasoning",
+    "simplify_grounded_graph",
     "tensorize_canonical_graph",
     "tensorize_graph",
 ]

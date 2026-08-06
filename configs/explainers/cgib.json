@@ -1,0 +1,11 @@
+{
+  "method": "cgib",
+  "seed": 2026,
+  "epochs": 30,
+  "learning_rate": 0.001,
+  "hidden_dim": 64,
+  "temperature": 0.5,
+  "compression_weight": 0.01,
+  "prior_probability": 0.1,
+  "threshold": 0.5
+}

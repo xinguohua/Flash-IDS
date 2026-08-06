@@ -1,14 +1,19 @@
-"""Safe reasoning backends.
+"""Safe reasoning backends with strict, measured response contracts.
 
-The deterministic backend is the default and performs no I/O.  The optional
-OpenAI-compatible backend is constructed explicitly, reads credentials and
-endpoint settings from environment variables, and accepts strict JSON only.
+The OpenAI-compatible backend is an explicit paper-baseline execution path.
+It reads endpoint credentials from environment variables, accepts strict JSON
+only, and records the token, latency, and configured-price accounting needed
+by the RQ6 artifact.  The deterministic backend supports fully offline
+contract and integration verification.
 """
 
 from __future__ import annotations
 
 import json
 import os
+from dataclasses import dataclass
+import threading
+import time
 from typing import Any, Mapping, Optional, Sequence, Tuple
 
 from .prompts import build_coverage_messages, build_selection_messages
@@ -22,6 +27,16 @@ from .reasoning import (
 
 class BackendResponseError(ValueError):
     """Raised when a remote backend violates the structured response contract."""
+
+
+@dataclass(frozen=True)
+class RemoteBackendUsage:
+    calls: int
+    prompt_tokens: int
+    completion_tokens: int
+    total_tokens: int
+    latency_seconds: float
+    estimated_cost_usd: float
 
 
 class DeterministicScoreBackend:
@@ -113,6 +128,8 @@ class OpenAICompatibleBackend:
         model_env: str = "ATTACKWEAVER_LLM_MODEL",
         api_key_env: str = "ATTACKWEAVER_LLM_API_KEY",
         base_url_env: str = "ATTACKWEAVER_LLM_BASE_URL",
+        input_cost_per_million_usd: float = 0.0,
+        output_cost_per_million_usd: float = 0.0,
     ) -> None:
         resolved_model = model or os.environ.get(model_env)
         if not resolved_model:
@@ -131,8 +148,38 @@ class OpenAICompatibleBackend:
 
         self.model = resolved_model
         self._client = OpenAI(api_key=api_key, base_url=base_url)
+        for name, value in (
+            ("input_cost_per_million_usd", input_cost_per_million_usd),
+            ("output_cost_per_million_usd", output_cost_per_million_usd),
+        ):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+                raise ValueError(f"{name} must be a non-negative number")
+        self.input_cost_per_million_usd = float(input_cost_per_million_usd)
+        self.output_cost_per_million_usd = float(output_cost_per_million_usd)
+        self._lock = threading.Lock()
+        self._calls = 0
+        self._prompt_tokens = 0
+        self._completion_tokens = 0
+        self._latency_seconds = 0.0
+
+    @property
+    def usage(self) -> RemoteBackendUsage:
+        with self._lock:
+            cost = (
+                self._prompt_tokens * self.input_cost_per_million_usd
+                + self._completion_tokens * self.output_cost_per_million_usd
+            ) / 1_000_000.0
+            return RemoteBackendUsage(
+                calls=self._calls,
+                prompt_tokens=self._prompt_tokens,
+                completion_tokens=self._completion_tokens,
+                total_tokens=self._prompt_tokens + self._completion_tokens,
+                latency_seconds=self._latency_seconds,
+                estimated_cost_usd=cost,
+            )
 
     def _complete(self, messages: Sequence[Mapping[str, str]]) -> Mapping[str, Any]:
+        started = time.perf_counter()
         response = self._client.chat.completions.create(
             model=self.model,
             messages=list(messages),
@@ -149,6 +196,23 @@ class OpenAICompatibleBackend:
             raise BackendResponseError("backend response is not strict JSON") from exc
         if not isinstance(payload, dict):
             raise BackendResponseError("backend response must be a JSON object")
+        usage = getattr(response, "usage", None)
+        prompt_tokens = getattr(usage, "prompt_tokens", None)
+        completion_tokens = getattr(usage, "completion_tokens", None)
+        if (
+            isinstance(prompt_tokens, bool)
+            or not isinstance(prompt_tokens, int)
+            or prompt_tokens < 0
+            or isinstance(completion_tokens, bool)
+            or not isinstance(completion_tokens, int)
+            or completion_tokens < 0
+        ):
+            raise BackendResponseError("backend response must include token usage")
+        with self._lock:
+            self._calls += 1
+            self._prompt_tokens += prompt_tokens
+            self._completion_tokens += completion_tokens
+            self._latency_seconds += time.perf_counter() - started
         return payload
 
     def select_candidates(
@@ -164,8 +228,17 @@ class OpenAICompatibleBackend:
         if set(payload) != {"selected_edge_ids"}:
             raise BackendResponseError("selection response has an invalid schema")
         edge_ids = payload["selected_edge_ids"]
-        if not isinstance(edge_ids, list):
-            raise BackendResponseError("selected_edge_ids must be a JSON array")
+        if not isinstance(edge_ids, list) or not all(
+            isinstance(edge_id, str) and edge_id for edge_id in edge_ids
+        ):
+            raise BackendResponseError("selected_edge_ids must be a JSON string array")
+        if len(edge_ids) != len(set(edge_ids)):
+            raise BackendResponseError("selected_edge_ids must be unique")
+        if len(edge_ids) > limit:
+            raise BackendResponseError("selection exceeds the requested global limit")
+        allowed = {candidate.edge_id for candidate in candidates}
+        if not set(edge_ids).issubset(allowed):
+            raise BackendResponseError("selection contains an unknown candidate edge ID")
         return edge_ids
 
     def assess_coverage(
@@ -183,8 +256,21 @@ class OpenAICompatibleBackend:
             payload["missing_steps"], list
         ):
             raise BackendResponseError("coverage step fields must be JSON arrays")
+        if not all(
+            isinstance(item, str)
+            for item in payload["covered_steps"] + payload["missing_steps"]
+        ):
+            raise BackendResponseError("coverage steps must contain text")
         return CoverageDecision(
             covered=payload["covered"],
             covered_steps=tuple(payload["covered_steps"]),
             missing_steps=tuple(payload["missing_steps"]),
         )
+
+
+__all__ = [
+    "BackendResponseError",
+    "DeterministicScoreBackend",
+    "OpenAICompatibleBackend",
+    "RemoteBackendUsage",
+]

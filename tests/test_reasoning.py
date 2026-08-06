@@ -255,6 +255,10 @@ def test_prompt_contains_report_and_marks_log_fields_untrusted():
     assert payload["untrusted_report"] == "REPORT-T1055"
     observed_candidate = payload["untrusted_observed_candidate_triples"][0]
     assert observed_candidate["observed_direction"]["source"] == injected
+    assert observed_candidate["relation_importance_score"] == 1.0
+    assert observed_candidate["source_entity_importance_score"] == 0.0
+    assert observed_candidate["target_entity_importance_score"] == 0.0
+    assert "score" not in observed_candidate
     assert observed_candidate["grounded_path_extensions"][0]["parent_path"] == {
         "anchor_id": injected,
         "anchor_score": 0.0,
@@ -308,7 +312,8 @@ def test_openai_backend_uses_fixed_decoding_and_strict_json(monkeypatch):
                     SimpleNamespace(
                         message=SimpleNamespace(content='{"selected_edge_ids": ["e1"]}')
                     )
-                ]
+                ],
+                usage=SimpleNamespace(prompt_tokens=12, completion_tokens=3),
             )
 
     class FakeOpenAI:
@@ -329,3 +334,15 @@ def test_openai_backend_uses_fixed_decoding_and_strict_json(monkeypatch):
     assert calls[0]["temperature"] == 0
     assert calls[0]["top_p"] == 1
     assert calls[0]["max_tokens"] == 1024
+    assert backend.usage.calls == 1
+    assert backend.usage.prompt_tokens == 12
+    assert backend.usage.completion_tokens == 3
+
+
+def test_reasoning_operating_point_is_default_and_rq4_values_are_executable():
+    assert ReasoningConfig() == ReasoningConfig(top_k=7, max_depth=6)
+    assert ReasoningConfig(top_k=3, max_depth=2).top_k == 3
+    with pytest.raises(ValueError, match="positive integer"):
+        ReasoningConfig(top_k=0, max_depth=2)
+    with pytest.raises(ValueError, match="positive integer"):
+        ReasoningConfig(top_k=3, max_depth=True)

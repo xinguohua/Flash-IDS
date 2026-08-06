@@ -1,0 +1,354 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attackweaver.example/schemas/corpus_v2.schema.json",
+  "title": "AttackWeaver raw-log-grounded corpus v2 contracts",
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nonempty": {
+      "type": "string",
+      "minLength": 1
+    },
+    "byteSpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": {"type": "integer", "minimum": 0},
+        "end": {"type": "integer", "minimum": 1}
+      }
+    },
+    "fileRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "file_sha256"],
+      "properties": {
+        "path": {"$ref": "#/$defs/nonempty"},
+        "file_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "rawWindow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "byte_start",
+        "byte_end",
+        "start_timestamp",
+        "end_timestamp",
+        "timezone"
+      ],
+      "properties": {
+        "byte_start": {"type": "integer", "minimum": 0},
+        "byte_end": {"type": "integer", "minimum": 1},
+        "start_timestamp": {"type": ["string", "number", "null"]},
+        "end_timestamp": {"type": ["string", "number", "null"]},
+        "timezone": {"$ref": "#/$defs/nonempty"}
+      }
+    },
+    "rawSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_dataset",
+        "path",
+        "file_sha256",
+        "snapshot_manifest_path",
+        "raw_log_snapshot_sha256",
+        "window",
+        "window_sha256"
+      ],
+      "properties": {
+        "source_id": {"$ref": "#/$defs/nonempty"},
+        "source_dataset": {"$ref": "#/$defs/nonempty"},
+        "path": {"$ref": "#/$defs/nonempty"},
+        "file_sha256": {"$ref": "#/$defs/sha256"},
+        "snapshot_manifest_path": {"$ref": "#/$defs/nonempty"},
+        "raw_log_snapshot_sha256": {"$ref": "#/$defs/sha256"},
+        "window": {"$ref": "#/$defs/rawWindow"},
+        "window_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["report_id", "source_dataset", "path", "file_sha256"],
+      "properties": {
+        "report_id": {"$ref": "#/$defs/nonempty"},
+        "source_dataset": {"$ref": "#/$defs/nonempty"},
+        "path": {"$ref": "#/$defs/nonempty"},
+        "file_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "canonicalGraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "graph_id",
+        "source_dataset",
+        "path",
+        "file_sha256",
+        "graph_sha256"
+      ],
+      "properties": {
+        "graph_id": {"$ref": "#/$defs/nonempty"},
+        "source_dataset": {"$ref": "#/$defs/nonempty"},
+        "path": {"$ref": "#/$defs/nonempty"},
+        "file_sha256": {"$ref": "#/$defs/sha256"},
+        "graph_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "buildSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format_version",
+        "raw_sources",
+        "reports",
+        "canonical_graphs",
+        "normalized_events",
+        "records"
+      ],
+      "properties": {
+        "format_version": {
+          "const": "attackweaver-corpus-v2-build-spec-v1"
+        },
+        "raw_sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/rawSource"}
+        },
+        "reports": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/report"}
+        },
+        "canonical_graphs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/canonicalGraph"}
+        },
+        "normalized_events": {"$ref": "#/$defs/fileRef"},
+        "records": {"$ref": "#/$defs/fileRef"}
+      }
+    },
+    "normalizedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format_version",
+        "normalized_event_id",
+        "raw_source_id",
+        "raw_record_id",
+        "byte_span",
+        "raw_record_sha256",
+        "canonical_graph_id",
+        "canonical_edge_id"
+      ],
+      "properties": {
+        "format_version": {
+          "const": "attackweaver-corpus-v2-normalized-event-v1"
+        },
+        "normalized_event_id": {"$ref": "#/$defs/nonempty"},
+        "raw_source_id": {"$ref": "#/$defs/nonempty"},
+        "raw_record_id": {"$ref": "#/$defs/nonempty"},
+        "byte_span": {"$ref": "#/$defs/byteSpan"},
+        "raw_record_sha256": {"$ref": "#/$defs/sha256"},
+        "canonical_graph_id": {"$ref": "#/$defs/nonempty"},
+        "canonical_edge_id": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sample_id",
+        "task",
+        "instruction",
+        "input",
+        "output",
+        "source_dataset"
+      ],
+      "properties": {
+        "sample_id": {"$ref": "#/$defs/nonempty"},
+        "task": {
+          "enum": ["step_selection", "coverage_determination"]
+        },
+        "instruction": {"$ref": "#/$defs/nonempty"},
+        "input": {"$ref": "#/$defs/nonempty"},
+        "output": {"$ref": "#/$defs/nonempty"},
+        "source_dataset": {"$ref": "#/$defs/nonempty"}
+      }
+    },
+    "candidateTriple": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_id",
+        "canonical_edge_id",
+        "normalized_event_ids"
+      ],
+      "properties": {
+        "candidate_id": {"$ref": "#/$defs/nonempty"},
+        "canonical_edge_id": {"$ref": "#/$defs/sha256"},
+        "normalized_event_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/nonempty"}
+        }
+      }
+    },
+    "pathStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonical_edge_id", "direction", "normalized_event_ids"],
+      "properties": {
+        "canonical_edge_id": {"$ref": "#/$defs/sha256"},
+        "direction": {"enum": ["forward", "reverse"]},
+        "normalized_event_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/nonempty"}
+        }
+      }
+    },
+    "candidatePath": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidate_path_id", "steps"],
+      "properties": {
+        "candidate_path_id": {"$ref": "#/$defs/nonempty"},
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/pathStep"}
+        }
+      }
+    },
+    "selectionOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["A", "B", "C", "D"],
+      "properties": {
+        "A": {"$ref": "#/$defs/nonempty"},
+        "B": {"$ref": "#/$defs/nonempty"},
+        "C": {"$ref": "#/$defs/nonempty"},
+        "D": {"$ref": "#/$defs/nonempty"}
+      }
+    },
+    "constructionRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format_version",
+        "sample",
+        "report_evidence",
+        "canonical_graph_id",
+        "technique_ids",
+        "candidate_triples",
+        "candidate_paths",
+        "selection_options"
+      ],
+      "properties": {
+        "format_version": {
+          "const": "attackweaver-corpus-v2-construction-record-v1"
+        },
+        "sample": {"$ref": "#/$defs/sample"},
+        "report_evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["report_id", "byte_span", "span_sha256"],
+          "properties": {
+            "report_id": {"$ref": "#/$defs/nonempty"},
+            "byte_span": {"$ref": "#/$defs/byteSpan"},
+            "span_sha256": {"$ref": "#/$defs/sha256"}
+          }
+        },
+        "canonical_graph_id": {"$ref": "#/$defs/nonempty"},
+        "technique_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/nonempty"}
+        },
+        "candidate_triples": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/candidateTriple"}
+        },
+        "candidate_paths": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/candidatePath"}
+        },
+        "selection_options": {
+          "oneOf": [
+            {"$ref": "#/$defs/selectionOptions"},
+            {"type": "null"}
+          ]
+        }
+      }
+    },
+    "evaluationScenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scenario_id",
+        "source_ids",
+        "report_sha256",
+        "raw_log_snapshot_sha256",
+        "raw_file_sha256",
+        "raw_record_sha256",
+        "raw_window_sha256",
+        "canonical_graph_sha256",
+        "query_artifact_sha256",
+        "instruction_record_sha256"
+      ],
+      "properties": {
+        "scenario_id": {"$ref": "#/$defs/nonempty"},
+        "source_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/nonempty"}
+        },
+        "report_sha256": {"$ref": "#/$defs/hashArray"},
+        "raw_log_snapshot_sha256": {"$ref": "#/$defs/hashArray"},
+        "raw_file_sha256": {"$ref": "#/$defs/hashArray"},
+        "raw_record_sha256": {"$ref": "#/$defs/hashArray"},
+        "raw_window_sha256": {"$ref": "#/$defs/hashArray"},
+        "canonical_graph_sha256": {"$ref": "#/$defs/hashArray"},
+        "query_artifact_sha256": {"$ref": "#/$defs/hashArray"},
+        "instruction_record_sha256": {"$ref": "#/$defs/hashArray"}
+      }
+    },
+    "hashArray": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/sha256"}
+    },
+    "evaluationManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format_version", "scenarios"],
+      "properties": {
+        "format_version": {
+          "const": "attackweaver-corpus-v2-evaluation-exclusion-v1"
+        },
+        "scenarios": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/evaluationScenario"}
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {"$ref": "#/$defs/buildSpec"},
+    {"$ref": "#/$defs/normalizedEvent"},
+    {"$ref": "#/$defs/constructionRecord"},
+    {"$ref": "#/$defs/evaluationManifest"}
+  ]
+}

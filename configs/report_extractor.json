@@ -1,0 +1,21 @@
+{
+  "namespace": "report",
+  "entity_dictionary": {},
+  "relation_dictionary": {
+    "accepted": "ACCEPT",
+    "connected": "CONNECT",
+    "created": "CREATE",
+    "executed": "EXEC",
+    "forked": "FORK",
+    "loaded": "LOAD",
+    "read": "READ",
+    "received": "RECEIVE",
+    "sent": "SEND",
+    "spawned": "SPAWN",
+    "started": "START",
+    "wrote": "WRITE"
+  },
+  "include_attack_hints": true,
+  "include_ioc_hints": true,
+  "retain_unparsed_evidence": true
+}

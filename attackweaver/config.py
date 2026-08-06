@@ -1,4 +1,4 @@
-"""Configuration with paper-specified defaults and explicit unknowns."""
+"""Configuration with manuscript operating points as executable defaults."""
 
 from __future__ import annotations
 
@@ -65,7 +65,11 @@ class ReasoningConfig:
     max_depth: int = 6
 
     def __post_init__(self) -> None:
-        if self.top_k != 7:
-            raise ValueError("the paper-aligned reasoning width is K=7")
-        if self.max_depth != 6:
-            raise ValueError("the paper-aligned maximum depth is D_max=6")
+        if isinstance(self.top_k, bool) or not isinstance(self.top_k, int) or self.top_k <= 0:
+            raise ValueError("top_k must be a positive integer")
+        if (
+            isinstance(self.max_depth, bool)
+            or not isinstance(self.max_depth, int)
+            or self.max_depth <= 0
+        ):
+            raise ValueError("max_depth must be a positive integer")
