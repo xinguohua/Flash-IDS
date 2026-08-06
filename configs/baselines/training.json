@@ -1,0 +1,11 @@
+{
+  "schema_version": "attackweaver.baseline-training-config.v1",
+  "seed": 2026,
+  "total_steps": 500000,
+  "optimizer": "Adam",
+  "learning_rate": 0.0001,
+  "batch_size": 20,
+  "sampling": "without_replacement",
+  "device": "cuda",
+  "dtype": "float32"
+}

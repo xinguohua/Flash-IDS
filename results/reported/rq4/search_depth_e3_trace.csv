@@ -1,0 +1,6 @@
+dataset,parameter_value,cov_percent,wr_percent,time_seconds
+E3-Trace,2,75.24,44.11,18.70
+E3-Trace,4,83.66,51.73,24.30
+E3-Trace,6,91.29,57.85,27.00
+E3-Trace,8,91.83,58.55,32.60
+E3-Trace,12,91.90,58.54,35.50

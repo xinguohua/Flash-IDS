@@ -1,0 +1,5 @@
+dataset,report_log_mappings,used_reports_with_technique_ids,excluded_missing_technique_ids,covered_attack_techniques_total,attack_path_step_selection_samples_total,attack_path_coverage_determination_samples_total,coverage_true_samples_total,coverage_false_samples_total,multiple_choice_option_count,excluded_reasons
+otrf-security-datasets,113,113,0,336,1496,2246,1106,1140,4,
+aptsdataset,24,24,0,336,1496,2246,1106,1140,4,
+splunk-attack-data,1331,969,362,336,1496,2246,1106,1140,4,splunk-attack-data:missing technique_ids=362
+TOTAL,1468,1106,362,336,1496,2246,1106,1140,4,splunk-attack-data:missing technique_ids=362

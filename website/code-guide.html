@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AttackWeaver code and complete reproduction guide</title>
+  <style>
+    :root { --ink:#172630; --muted:#60707b; --accent:#a95f2b; --soft:#f4f7f8; --line:#d8e1e7; --blue:#155d91; }
+    * { box-sizing:border-box; } body { margin:0; color:var(--ink); font:15px/1.55 Arial,sans-serif; }
+    main { max-width:1080px; margin:auto; padding:30px 27px 46px; }
+    h2 { margin:0 0 .5rem; font:700 29px/1.2 Georgia,serif; } h3 { margin:27px 0 8px; color:var(--accent); }
+    .status { border-left:4px solid var(--accent); background:#fff8f1; padding:14px 16px; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; margin:17px 0; }
+    .card { border:1px solid var(--line); padding:15px; background:#fff; }
+    .card b { display:block; margin-bottom:3px; color:#185e71; }
+    pre { white-space:pre-wrap; overflow:auto; background:var(--soft); border:1px solid var(--line); border-radius:7px; padding:15px; font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
+    code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; } a { color:var(--blue); }
+    @media(max-width:700px){ .grid { grid-template-columns:1fr; } main { padding:24px 17px 38px; } }
+  </style>
+</head>
+<body><main>
+  <h2>Code and complete reproduction guide</h2>
+  <p class="status"><b>Maintained implementation:</b> <a href="https://github.com/xinguohua/Flash-IDS" target="_blank" rel="noopener">github.com/xinguohua/Flash-IDS</a>. The <code>attackweaver/</code> package is the first-party paper implementation, and every durable artifact carries canonical JSON and SHA-256 identity.</p>
+
+  <h3>Install and verify</h3>
+  <pre>git clone https://github.com/xinguohua/Flash-IDS.git
+cd Flash-IDS
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[test,experiments]'
+python -m pytest -q
+
+attackweaver validate-scenarios --repository-root .
+attackweaver plan-paper-suite \
+  --repository-root . --output run/paper-suite.json</pre>
+
+  <h3>Implementation map</h3>
+  <section class="grid">
+    <div class="card"><b>Release → graph</b><code>datasets.py</code>, <code>release_ingest.py</code>, <code>graph.py</code>, <code>simplification.py</code></div>
+    <div class="card"><b>Partition → match</b><code>partition.py</code>, <code>embedding.py</code>, <code>matching.py</code>, <code>training.py</code></div>
+    <div class="card"><b>Report → reviewed query</b><code>report_extractor.py</code>, <code>query.py</code>, <code>query_bundle.py</code>, <code>pairs.py</code></div>
+    <div class="card"><b>Grounded reasoning</b><code>prompts.py</code>, <code>reasoning.py</code>, <code>local_backend.py</code>, <code>hunt.py</code></div>
+    <div class="card"><b>Corpus → LoRA</b><code>corpus.py</code>, <code>corpus_v2.py</code>, <code>lora_training.py</code></div>
+    <div class="card"><b>Baselines → explainers</b><code>baselines.py</code>, <code>baseline_training.py</code>, <code>baseline_inference.py</code>, <code>explainers.py</code></div>
+    <div class="card"><b>RQ execution</b><code>experiment_runner.py</code>, <code>paper_suite.py</code>, <code>paper_suite_runner.py</code>, <code>perturbations.py</code></div>
+    <div class="card"><b>Complete workflow</b><code>reproduction_workflow.py</code> executes the acquisition-to-export DAG with atomic resume.</div>
+  </section>
+
+  <h3>Run the full acquisition-to-export workflow</h3>
+  <pre>attackweaver bind-reproduction-workflow \
+  --template configs/reproduction_workflow.template.json \
+  --repository-root . \
+  --workspace-root run/workspace \
+  --output run/reproduction-workflow.bound.json
+
+attackweaver reproduce-paper \
+  --spec run/reproduction-workflow.bound.json \
+  --workspace-root run/workspace \
+  --repository-root . \
+  --state run/reproduction-state.json \
+  --plan
+
+attackweaver reproduce-paper \
+  --spec run/reproduction-workflow.bound.json \
+  --workspace-root run/workspace \
+  --repository-root . \
+  --state run/reproduction-state.json \
+  --resume</pre>
+  <p>The 28-node, nine-stage DAG covers three pinned acquisitions, eight native release views and graphs, 26 query artifacts with 78 independent reviews, raw-log corpus materialization, TransE/matcher/Qwen training, RQ1–RQ7 execution, aggregation, and export. The binder measures the real workspace inputs; execution uses explicit argument arrays with <code>shell=False</code>, verifies file and directory-tree hashes, seals each completed node atomically, and resumes from the first pending node.</p>
+
+  <h3>Execute all 1,720 paper points</h3>
+  <pre>attackweaver run-paper-suite \
+  --plan run/paper-suite.json \
+  --repository-root . \
+  --evaluator "$VIRTUAL_ENV/bin/python" \
+  --evaluator-arg scripts/evaluate_paper_cell.py \
+  --evaluator-arg=--routing \
+  --evaluator-arg run/paper-cell-routing.json \
+  --evaluator-arg=--assets \
+  --evaluator-arg run/paper-cell-assets.json \
+  --evaluator-arg=--asset-root \
+  --evaluator-arg run/workspace \
+  --evaluator-id attackweaver-paper-evaluator-v1 \
+  --checkpoint run/paper-suite.checkpoint.json \
+  --long-output run/paper-suite.records.jsonl</pre>
+  <p>The plan contains RQ1 240, RQ2 80, RQ3 75, RQ4 500, RQ5 150, RQ6 650, and RQ7 25 points. Run IDs bind condition, method, dataset/scenario, seed, exact metrics, entrypoint, schema, and every fixed input hash.</p>
+
+  <h3>Train and evaluate the core models</h3>
+  <pre>attackweaver train-transe \
+  --graph run/train-graph.json --config configs/paper.json \
+  --device cuda --output run/transe.pt
+
+attackweaver train-matcher \
+  --pairs run/pairs.jsonl --split run/pair-split.json \
+  --transe run/transe.pt --config configs/paper.json \
+  --device cuda --matcher-output run/matcher.pt \
+  --joint-checkpoint run/matcher-training.pt
+
+attackweaver train-lora \
+  --corpus run/corpus-v2/attackweaver_instruction_corpus_v2.jsonl \
+  --evaluation-manifest run/evaluation-exclusion.json \
+  --config configs/lora_qwen2.5-14b.json \
+  --output-dir run/qwen2.5-14b-attackweaver-lora</pre>
+
+  <h3>Run a paper-default hunt</h3>
+  <pre>attackweaver hunt \
+  --report-file data/reports/scenario.txt \
+  --query-artifact run/query-artifact.json \
+  --events run/events.jsonl --transe run/transe.pt \
+  --matcher run/matcher.pt --backend local \
+  --adapter run/qwen2.5-14b-attackweaver-lora \
+  --simplification-config configs/simplification.json \
+  --gamma 1.0 --top-k 7 --max-depth 6 --seed 2026 \
+  --host-memory-policy required --gpu-memory-policy required \
+  --nvidia-smi-policy required --output run/hunt.json</pre>
+
+  <p>See the <a href="https://github.com/xinguohua/Flash-IDS/blob/main/REPRODUCTION.md" target="_blank" rel="noopener">complete command-by-command protocol</a>, <a href="https://github.com/xinguohua/Flash-IDS/blob/main/PAPER_IMPLEMENTATION_MAP.md" target="_blank" rel="noopener">paper-to-code map</a>, and <a href="https://github.com/xinguohua/Flash-IDS/blob/main/ARTIFACTS.md" target="_blank" rel="noopener">artifact inventory</a>.</p>
+</main></body></html>

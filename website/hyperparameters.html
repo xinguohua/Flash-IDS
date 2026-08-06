@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AttackWeaver RQ3–RQ5 executable analysis</title>
+  <style>
+    :root { --ink:#162631; --muted:#5c6b76; --accent:#a95f2b; --line:#d8e1e7; --soft:#f4f7f8; }
+    * { box-sizing:border-box; } body { margin:0; color:var(--ink); font:15px/1.55 Arial,sans-serif; }
+    main { max-width:1080px; margin:auto; padding:30px 28px 46px; }
+    h2 { margin:0 0 .5rem; font:700 29px/1.2 Georgia,serif; } h3 { margin:27px 0 9px; color:var(--accent); }
+    table { width:100%; border-collapse:collapse; margin:14px 0 20px; }
+    th,td { border:1px solid var(--line); padding:10px; text-align:left; vertical-align:top; }
+    th { background:var(--soft); } code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:20px 0; }
+    .card { border:1px solid var(--line); border-top:3px solid var(--accent); padding:15px; background:var(--soft); }
+    .card b { display:block; font-size:23px; }
+    figure { margin:18px 0; border:1px solid var(--line); padding:12px; background:#fff; }
+    figure img { width:100%; height:auto; display:block; }
+    figcaption { color:var(--muted); font-size:13px; margin-top:8px; }
+    .note { border-left:4px solid var(--accent); background:#fff8f1; padding:14px 16px; }
+    a { color:#155d91; }
+    @media(max-width:700px){ .summary { grid-template-columns:1fr; } main { padding:24px 17px 38px; } }
+  </style>
+</head>
+<body><main>
+  <h2>Executable ablation, sensitivity, and scalability analysis</h2>
+  <p>The artifact expands every analysis condition into a deterministic five-seed run record with code, configuration, dataset, model, evaluator, timing, and resource hashes.</p>
+
+  <section class="summary">
+    <div class="card"><b>75</b>RQ3 ablation and partition-CF1 runs</div>
+    <div class="card"><b>500</b>RQ4 sensitivity runs across four datasets</div>
+    <div class="card"><b>150</b>RQ5 overhead and scalability runs</div>
+  </section>
+
+  <h3>RQ4 fixed values and sweep grid</h3>
+  <table><thead><tr><th>Parameter</th><th>Role</th><th>Paper value</th><th>One-factor sweep</th></tr></thead><tbody>
+    <tr><td>Leiden resolution γ</td><td>community granularity</td><td>1.0</td><td>0.5, 0.75, 1.0, 1.5, 2.0</td></tr>
+    <tr><td>Evidence compactness λ</td><td>selector concentration</td><td>0.3</td><td>0.1, 0.2, 0.3, 0.4, 0.5</td></tr>
+    <tr><td>Matching threshold T</td><td>graph-pair decision</td><td>0.4</td><td>0.1, 0.2, 0.4, 0.6, 0.8</td></tr>
+    <tr><td>Maximum depth D</td><td>path expansion</td><td>6</td><td>2, 4, 6, 8, 12</td></tr>
+    <tr><td>Search width K</td><td>global selections per round</td><td>7</td><td>3, 5, 7, 9, 12</td></tr>
+  </tbody></table>
+
+  <figure>
+    <img src="https://raw.githubusercontent.com/xinguohua/Flash-IDS/main/results/reported/rq4/figures/hyperparameters_e3_trace.png" alt="Five AttackWeaver E3-Trace sensitivity curves">
+    <figcaption>Manuscript-reported E3-Trace sensitivity series. The released CSVs contain all 25 exact points and the execution matrix applies the same one-factor contract to E5, ATLAS, and OpTC for seeds 2026–2030.</figcaption>
+  </figure>
+
+  <h3>RQ3 component and partition analysis</h3>
+  <p>The 11 component points cover the full system and ten single-factor variants. Four additional points compare process-level and process–resource partitioning with and without graph summarization; all report community F1 through the same metric implementation.</p>
+
+  <figure>
+    <img src="https://raw.githubusercontent.com/xinguohua/Flash-IDS/main/results/reported/rq3/figures/community_f1.png" alt="AttackWeaver community F1 comparison">
+    <figcaption>Released partition-quality comparison, bound to the manuscript-result manifest.</figcaption>
+  </figure>
+
+  <h3>RQ5 end-to-end scalability</h3>
+  <p>Stage monitors record partition, search, and reconstruction time together with host RSS, CUDA allocated/reserved memory, and <code>nvidia-smi</code> used memory. The OpTC series covers every 10–60 GB point.</p>
+
+  <figure>
+    <img src="https://raw.githubusercontent.com/xinguohua/Flash-IDS/main/results/reported/rq5/figures/scalability_runtime.png" alt="AttackWeaver OpTC runtime scalability">
+    <figcaption>End-to-end runtime over six OpTC data volumes; vector PDF/SVG and the paired memory curve are released beside the source CSV.</figcaption>
+  </figure>
+
+  <p class="note"><b>Reproduce:</b> generate the complete matrix with <code>attackweaver plan-paper-suite --repository-root . --output run/paper-suite.json</code>, then execute the hash-bound plan according to <a href="https://github.com/xinguohua/Flash-IDS/blob/main/REPRODUCTION.md" target="_blank" rel="noopener">REPRODUCTION.md</a>. Reference values and regenerated measurements remain separately identified.</p>
+</main></body></html>

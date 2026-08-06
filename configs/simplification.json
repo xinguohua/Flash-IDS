@@ -1,0 +1,18 @@
+{
+  "maintenance_relations": ["LOG_CLEANUP", "MAINTENANCE"],
+  "prune_self_loops": true,
+  "merge_functionally_equivalent_nodes": true,
+  "minor_attribute_keys": ["pid", "start_time"],
+  "remove_read_only_initialization": true,
+  "read_only_initialization_relations": ["LOAD", "MMAP", "PREAD", "READ", "READV"],
+  "initialization_attribute_values": {
+    "initialization": ["1", "true", "yes"],
+    "is_initialization": ["1", "true", "yes"],
+    "lifecycle_phase": ["boot", "initialization", "startup"],
+    "phase": ["boot", "initialization", "startup"]
+  },
+  "remove_isolated_nodes": true,
+  "compress_isomorphic_components": true,
+  "protected_node_ids": [],
+  "gih_iterations": 3
+}

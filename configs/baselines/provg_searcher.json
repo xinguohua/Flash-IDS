@@ -1,0 +1,30 @@
+{
+  "schema_version": "attackweaver.baseline-config.v1",
+  "method": "ProvG-Searcher",
+  "seed": 2026,
+  "node_feature_dim": 32,
+  "edge_feature_dim": 32,
+  "threshold": 0.5,
+  "algorithm_provenance": {
+    "method_name": "ProvG-Searcher",
+    "paper_citation_key": "altinisik2023provg",
+    "paper_title": "ProvG-Searcher: a graph representation learning approach for efficient provenance graph search",
+    "publication_year": 2023,
+    "implementation_origin": "independent_attackweaver_reimplementation",
+    "implementation_basis": "paper_algorithm_contract",
+    "source_description": "Paper-described compared-method family: GNN graph encoding, contrastive similarity, and component-level provenance reconstruction."
+  },
+  "release_implementation_choices": {
+    "scope": "first-party executable paper-compatibility baseline",
+    "graph_encoder": "shared directed native-PyTorch GNN",
+    "contrastive_score": "temperature-scaled cosine similarity of projected graph embeddings",
+    "reconstruction": "highest-query-coverage weak component",
+    "implementation_ownership": "AttackWeaver first-party reimplementation"
+  },
+  "hyperparameters": {
+    "hidden_dim": 32,
+    "layers": 3,
+    "temperature": 0.2,
+    "coverage_weight": 1.0
+  }
+}

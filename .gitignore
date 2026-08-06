@@ -1,8 +1,29 @@
 data_files/
-*.json.*
-*.txt
+data_files5/
+data_files_optc/
 *.model
 *.tar.gz
-*.json
-!requirements.txt
 !atlas_data/**
+
+# Local credentials and environment-specific configuration
+.env
+.env.*
+!.env.example
+
+# Python/editor/build artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+.idea/
+.DS_Store
+
+# Generated runtime artifacts and checkpoints
+*.log
+*.pth
+*.pt
+node_names.txt

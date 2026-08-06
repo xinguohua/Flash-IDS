@@ -1,0 +1,8 @@
+{
+  "edge_policy": "induced",
+  "neighbor_order": "seeded",
+  "seed": 2027,
+  "start_node_id": null,
+  "target_size": 20,
+  "traversal": "weak"
+}

@@ -1,0 +1,4 @@
+{
+  "containment_rule": "all_annotated_nodes_and_edges",
+  "require_review_source_match": true
+}

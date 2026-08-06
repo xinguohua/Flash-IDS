@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="340" viewBox="0 0 720 340">
+<rect width="100%" height="100%" fill="white"/>
+<rect x="70" y="12" width="632" height="36" fill="white" stroke="#CCCCCC" stroke-width="0.8" opacity="0.95"/>
+<line x1="132" y1="28" x2="156" y2="28" stroke="#4C78A8" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="144.00" cy="28.00" r="4.8" fill="white" stroke="#4C78A8" stroke-width="2"/>
+<text x="166.00" y="33.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="start">Part. (Host)</text>
+<line x1="296" y1="28" x2="320" y2="28" stroke="#59A14F" stroke-width="2.4" stroke-linecap="round"/>
+<rect x="303.50" y="23.50" width="9" height="9" fill="white" stroke="#59A14F" stroke-width="2"/>
+<text x="330.00" y="33.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="start">Search (GPU)</text>
+<line x1="460" y1="28" x2="484" y2="28" stroke="#E15759" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M 472.00 22.60 L 466.80 32.60 L 477.20 32.60 Z" fill="white" stroke="#E15759" stroke-width="2"/>
+<text x="494.00" y="33.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="start">Rec. (GPU)</text>
+<line x1="82" y1="268" x2="690" y2="268" stroke="black" stroke-width="1.1"/>
+<line x1="82" y1="58" x2="82" y2="268" stroke="black" stroke-width="1.1"/>
+<line x1="82.00" y1="268" x2="82.00" y2="273" stroke="black" stroke-width="1"/>
+<text x="82.00" y="290.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="middle">10</text>
+<line x1="203.60" y1="268" x2="203.60" y2="273" stroke="black" stroke-width="1"/>
+<text x="203.60" y="290.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="middle">20</text>
+<line x1="325.20" y1="268" x2="325.20" y2="273" stroke="black" stroke-width="1"/>
+<text x="325.20" y="290.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="middle">30</text>
+<line x1="446.80" y1="268" x2="446.80" y2="273" stroke="black" stroke-width="1"/>
+<text x="446.80" y="290.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="middle">40</text>
+<line x1="568.40" y1="268" x2="568.40" y2="273" stroke="black" stroke-width="1"/>
+<text x="568.40" y="290.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="middle">50</text>
+<line x1="690.00" y1="268" x2="690.00" y2="273" stroke="black" stroke-width="1"/>
+<text x="690.00" y="290.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="middle">60</text>
+<line x1="82" y1="268.00" x2="690" y2="268.00" stroke="#B7B7B7" stroke-dasharray="4 4" stroke-width="0.8"/>
+<line x1="77" y1="268.00" x2="82" y2="268.00" stroke="black" stroke-width="1"/>
+<text x="72.00" y="273.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="end">0</text>
+<line x1="82" y1="203.38" x2="690" y2="203.38" stroke="#B7B7B7" stroke-dasharray="4 4" stroke-width="0.8"/>
+<line x1="77" y1="203.38" x2="82" y2="203.38" stroke="black" stroke-width="1"/>
+<text x="72.00" y="208.38" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="end">20</text>
+<line x1="82" y1="138.77" x2="690" y2="138.77" stroke="#B7B7B7" stroke-dasharray="4 4" stroke-width="0.8"/>
+<line x1="77" y1="138.77" x2="82" y2="138.77" stroke="black" stroke-width="1"/>
+<text x="72.00" y="143.77" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="end">40</text>
+<line x1="82" y1="74.15" x2="690" y2="74.15" stroke="#B7B7B7" stroke-dasharray="4 4" stroke-width="0.8"/>
+<line x1="77" y1="74.15" x2="82" y2="74.15" stroke="black" stroke-width="1"/>
+<text x="72.00" y="79.15" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="13" font-weight="400" text-anchor="end">60</text>
+<text x="23.00" y="163.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="15" text-anchor="middle" transform="rotate(-90 23.00 163.00)">Memory (GB)</text>
+<text x="360.00" y="322.00" font-family="Times New Roman, Times, DejaVu Serif, serif" font-size="15" font-weight="400" text-anchor="middle">Searched audit-log volume (GB)</text>
+<polyline points="82.00,227.94 203.60,203.06 325.20,175.92 446.80,149.11 568.40,121.97 690.00,97.74" fill="none" stroke="#4C78A8" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="82.00" cy="227.94" r="4.8" fill="white" stroke="#4C78A8" stroke-width="2"/>
+<circle cx="203.60" cy="203.06" r="4.8" fill="white" stroke="#4C78A8" stroke-width="2"/>
+<circle cx="325.20" cy="175.92" r="4.8" fill="white" stroke="#4C78A8" stroke-width="2"/>
+<circle cx="446.80" cy="149.11" r="4.8" fill="white" stroke="#4C78A8" stroke-width="2"/>
+<circle cx="568.40" cy="121.97" r="4.8" fill="white" stroke="#4C78A8" stroke-width="2"/>
+<circle cx="690.00" cy="97.74" r="4.8" fill="white" stroke="#4C78A8" stroke-width="2"/>
+<polyline points="82.00,253.46 203.60,250.55 325.20,247.97 446.80,245.71 568.40,243.77 690.00,242.48" fill="none" stroke="#59A14F" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="77.50" y="248.96" width="9" height="9" fill="white" stroke="#59A14F" stroke-width="2"/>
+<rect x="199.10" y="246.05" width="9" height="9" fill="white" stroke="#59A14F" stroke-width="2"/>
+<rect x="320.70" y="243.47" width="9" height="9" fill="white" stroke="#59A14F" stroke-width="2"/>
+<rect x="442.30" y="241.21" width="9" height="9" fill="white" stroke="#59A14F" stroke-width="2"/>
+<rect x="563.90" y="239.27" width="9" height="9" fill="white" stroke="#59A14F" stroke-width="2"/>
+<rect x="685.50" y="237.98" width="9" height="9" fill="white" stroke="#59A14F" stroke-width="2"/>
+<polyline points="82.00,173.02 203.60,170.75 325.20,168.49 446.80,166.23 568.40,163.97 690.00,161.71" fill="none" stroke="#E15759" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 82.00 167.62 L 76.80 177.62 L 87.20 177.62 Z" fill="white" stroke="#E15759" stroke-width="2"/>
+<path d="M 203.60 165.35 L 198.40 175.35 L 208.80 175.35 Z" fill="white" stroke="#E15759" stroke-width="2"/>
+<path d="M 325.20 163.09 L 320.00 173.09 L 330.40 173.09 Z" fill="white" stroke="#E15759" stroke-width="2"/>
+<path d="M 446.80 160.83 L 441.60 170.83 L 452.00 170.83 Z" fill="white" stroke="#E15759" stroke-width="2"/>
+<path d="M 568.40 158.57 L 563.20 168.57 L 573.60 168.57 Z" fill="white" stroke="#E15759" stroke-width="2"/>
+<path d="M 690.00 156.31 L 684.80 166.31 L 695.20 166.31 Z" fill="white" stroke="#E15759" stroke-width="2"/>
+</svg>

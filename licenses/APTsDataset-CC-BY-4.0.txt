@@ -1,0 +1,15 @@
+APTsDataset attribution notice
+
+Source project: https://github.com/AbSamad99/APTsDataset
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License summary and legal-code links: https://creativecommons.org/licenses/by/4.0/
+
+Attribution:
+Abdulrahman Syed, Boubakr Nour, Makan Pourzandi, Chadi Assi, and Mourad
+Debbabi, “Comprehensive Advanced Persistent Threats Dataset,” IEEE Networking
+Letters, 2025. DOI: 10.1109/LNET.2025.3551989.
+
+AttackWeaver preserves the source dataset name, source record identifiers,
+content hashes, and deterministic transformation identifiers for every derived
+instruction-corpus record. See THIRD_PARTY_NOTICES.md and
+data/instruction_corpus/corpus_provenance.jsonl.

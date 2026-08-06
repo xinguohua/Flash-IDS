@@ -1,0 +1,23 @@
+{
+  "schema_version": "attackweaver.public-datasets.v1",
+  "sources": {
+    "darpa-transparent-computing": {
+      "repository": "https://github.com/darpa-i2o/Transparent-Computing.git",
+      "commit": "244ae2401032ce92ac3b72f49b8039cae67d60d6",
+      "families": ["DARPA-E3", "DARPA-E5"],
+      "entrypoints": ["README-E3.md", "README.md"]
+    },
+    "optc": {
+      "repository": "https://github.com/FiveDirections/OpTC-data.git",
+      "commit": "5b108604f11f767aa11ea79ff827595f3fad15fd",
+      "families": ["OpTC"],
+      "entrypoints": ["README.md"]
+    },
+    "atlas": {
+      "repository": "https://github.com/purseclab/ATLAS.git",
+      "commit": "e46096d1947e4f059e73a0ac2b9a9707812fd4bc",
+      "families": ["ATLAS"],
+      "entrypoints": ["raw_logs"]
+    }
+  }
+}

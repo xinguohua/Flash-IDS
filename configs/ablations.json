@@ -1,0 +1,118 @@
+{
+  "schema_version": "attackweaver.rq3-ablations.v1",
+  "baseline": {
+    "embedding": "transe",
+    "partition": "enhanced_weighted",
+    "evidence_compression": "cross_graph_selector",
+    "reasoning": "score_conditioned_lora"
+  },
+  "runtime": {
+    "word2vec": {
+      "seed": 2026,
+      "embedding_dim": 32,
+      "window_size": 2,
+      "epochs": 20,
+      "learning_rate": 0.01,
+      "negatives_per_positive": 2,
+      "oov_policy": "reject"
+    },
+    "reasoning_budget": {
+      "top_k": 7,
+      "max_depth": 6,
+      "max_backend_calls": 14,
+      "max_output_tokens": 1024
+    },
+    "zero_shot_qwen": {
+      "provider": "local",
+      "model_id": "Qwen/Qwen2.5-14B",
+      "tuning": "base"
+    },
+    "zero_shot_gpt4o": {
+      "provider": "openai",
+      "model_id": "gpt-4o-2024-11-20",
+      "tuning": "base"
+    }
+  },
+  "variants": [
+    {
+      "experiment_id": "embedding=word2vec__partition=enhanced_weighted__evidence=cross_graph_selector__reasoning=score_conditioned_lora",
+      "changed_axis": "embedding",
+      "embedding": "word2vec",
+      "partition": "enhanced_weighted",
+      "evidence_compression": "cross_graph_selector",
+      "reasoning": "score_conditioned_lora"
+    },
+    {
+      "experiment_id": "embedding=transe__partition=without_process_relation_weight__evidence=cross_graph_selector__reasoning=score_conditioned_lora",
+      "changed_axis": "partition",
+      "embedding": "transe",
+      "partition": "without_process_relation_weight",
+      "evidence_compression": "cross_graph_selector",
+      "reasoning": "score_conditioned_lora"
+    },
+    {
+      "experiment_id": "embedding=transe__partition=without_resource_access_weight__evidence=cross_graph_selector__reasoning=score_conditioned_lora",
+      "changed_axis": "partition",
+      "embedding": "transe",
+      "partition": "without_resource_access_weight",
+      "evidence_compression": "cross_graph_selector",
+      "reasoning": "score_conditioned_lora"
+    },
+    {
+      "experiment_id": "embedding=transe__partition=process_level__evidence=cross_graph_selector__reasoning=score_conditioned_lora",
+      "changed_axis": "partition",
+      "embedding": "transe",
+      "partition": "process_level",
+      "evidence_compression": "cross_graph_selector",
+      "reasoning": "score_conditioned_lora"
+    },
+    {
+      "experiment_id": "embedding=transe__partition=enhanced_weighted__evidence=no_cross_graph_propagation__reasoning=score_conditioned_lora",
+      "changed_axis": "evidence_compression",
+      "embedding": "transe",
+      "partition": "enhanced_weighted",
+      "evidence_compression": "no_cross_graph_propagation",
+      "reasoning": "score_conditioned_lora"
+    },
+    {
+      "experiment_id": "embedding=transe__partition=enhanced_weighted__evidence=no_evidence_compression__reasoning=score_conditioned_lora",
+      "changed_axis": "evidence_compression",
+      "embedding": "transe",
+      "partition": "enhanced_weighted",
+      "evidence_compression": "no_evidence_compression",
+      "reasoning": "score_conditioned_lora"
+    },
+    {
+      "experiment_id": "embedding=transe__partition=enhanced_weighted__evidence=cross_graph_selector__reasoning=no_reasoning",
+      "changed_axis": "reasoning",
+      "embedding": "transe",
+      "partition": "enhanced_weighted",
+      "evidence_compression": "cross_graph_selector",
+      "reasoning": "no_reasoning"
+    },
+    {
+      "experiment_id": "embedding=transe__partition=enhanced_weighted__evidence=cross_graph_selector__reasoning=no_importance_scores",
+      "changed_axis": "reasoning",
+      "embedding": "transe",
+      "partition": "enhanced_weighted",
+      "evidence_compression": "cross_graph_selector",
+      "reasoning": "no_importance_scores"
+    },
+    {
+      "experiment_id": "embedding=transe__partition=enhanced_weighted__evidence=cross_graph_selector__reasoning=zero_shot_qwen2.5_14b",
+      "changed_axis": "reasoning",
+      "embedding": "transe",
+      "partition": "enhanced_weighted",
+      "evidence_compression": "cross_graph_selector",
+      "reasoning": "zero_shot_qwen2.5_14b"
+    },
+    {
+      "experiment_id": "embedding=transe__partition=enhanced_weighted__evidence=cross_graph_selector__reasoning=zero_shot_gpt4o_2024_11_20",
+      "changed_axis": "reasoning",
+      "embedding": "transe",
+      "partition": "enhanced_weighted",
+      "evidence_compression": "cross_graph_selector",
+      "reasoning": "zero_shot_gpt4o_2024_11_20"
+    }
+  ]
+}

@@ -1,0 +1,760 @@
+{
+  "format_version": "attackweaver-paper-scenario-registry-v2",
+  "paper_table": "tab:method_comparison",
+  "annotation_catalog": {
+    "manifest_path": "data/ground_truth/catalog/annotation_manifest.json",
+    "source_root_path": "data/ground_truth/orthrus",
+    "catalog_sha256": "d25f0a2b1fdb3229e2ef1d6c0f8ec1b461b92a5b506d92a154b43d1d78e29ab1"
+  },
+  "scenario_count": 26,
+  "scenarios": [
+    {
+      "order": 1,
+      "scenario_id": "paper-001-e3-theia-firefox-backdoor-exploit",
+      "scenario_name": "Firefox Backdoor Exploit",
+      "data_source": "E3-Theia",
+      "data_family": "darpa_e3",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "E3-THEIA/node_Firefox_Backdoor_Drakon_In_Memory",
+        "relative_path": "E3-THEIA/node_Firefox_Backdoor_Drakon_In_Memory.csv",
+        "source_sha256": "290da59a00161618e08020ccea25873a65c81c8ae26706b3f1b42257f4b62ca6"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 2,
+      "scenario_id": "paper-002-e3-theia-browser-extension-dropper",
+      "scenario_name": "Browser Extension Dropper",
+      "data_source": "E3-Theia",
+      "data_family": "darpa_e3",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "E3-THEIA/node_Browser_Extension_Drakon_Dropper",
+        "relative_path": "E3-THEIA/node_Browser_Extension_Drakon_Dropper.csv",
+        "source_sha256": "3744eb81ee3b9c9daf913b98dd8a85335fbc1c29736ad345f7a13236ccb91250"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 3,
+      "scenario_id": "paper-003-e3-theia-phishing-link-attack",
+      "scenario_name": "Phishing Link Attack",
+      "data_source": "E3-Theia",
+      "data_family": "darpa_e3",
+      "materialization_mode": "reviewed_subscenario_projection",
+      "direct_csv": null,
+      "reviewed_subscenario_projection": {
+        "parent_source_family": "E3-THEIA",
+        "parent_source_csv": {
+          "annotation_scenario_id": "E3-THEIA/node_Phishing_E_mail_Link",
+          "relative_path": "E3-THEIA/node_Phishing_E_mail_Link.csv",
+          "source_sha256": "57587413bbaf68728a5f1ba2f64e6b98d78a4be0c51d352a9f2408bce220643a"
+        },
+        "evidence": {
+          "official_report": {
+            "source_id": "pidsmaker-tc-ground-truth-report-e3",
+            "source_kind": "official_report",
+            "repository_url": "https://github.com/xinguohua/PIDSMaker",
+            "git_commit": "13980387aab8a6a32ef306230aca73fb248ba1df",
+            "repository_path": "Ground_Truth/TC_Ground_Truth_Report_E3_Update.pdf",
+            "local_path": null,
+            "sha256": "eccf295b566b8e981fe90e0f1aea61116bd5a5694441396af63f22a914cbc39c"
+          },
+          "report_section": "TC Ground Truth Report E3 Update, Section 4.6, pages 37-38",
+          "report_section_sha256": "efee3cdd142848e3b99a00be5f1463668dbb1b5b7ef63a568c6ec3783b5a2171",
+          "raw_window_sources": [
+            {
+              "source_id": "pidsmaker-e3-theia-phishing-event",
+              "source_kind": "historical_event_csv",
+              "repository_url": "https://github.com/xinguohua/PIDSMaker",
+              "git_commit": "9ad517ab4522be193cf1a8031b95540720165446",
+              "repository_path": "Ground_Truth/darpa_v2/E3-THEIA/event_Phishing_E_mail_Link.csv",
+              "local_path": "data/ground_truth/evidence/PIDSMaker/E3-THEIA/event_Phishing_E_mail_Link.csv",
+              "sha256": "218d6cf8ce7d0261d8da2d6ab7a2e64e8ced0e60b5d53d8fd36f5aa84456cd6d"
+            },
+            {
+              "source_id": "pidsmaker-e3-theia-phishing-node",
+              "source_kind": "historical_node_csv",
+              "repository_url": "https://github.com/xinguohua/PIDSMaker",
+              "git_commit": "9ad517ab4522be193cf1a8031b95540720165446",
+              "repository_path": "Ground_Truth/darpa_v2/E3-THEIA/node_Phishing_E_mail_Link.csv",
+              "local_path": "data/ground_truth/orthrus/E3-THEIA/node_Phishing_E_mail_Link.csv",
+              "sha256": "57587413bbaf68728a5f1ba2f64e6b98d78a4be0c51d352a9f2408bce220643a"
+            }
+          ],
+          "window": {
+            "start": "2018-04-10T17:42:54.682704Z",
+            "end": "2018-04-10T17:44:55.580944Z",
+            "basis": "exact timestamp bounds of the pinned historical event CSV"
+          },
+          "window_sha256": "66f3076d509257f9b254bd101a621e04bc6f0c9ac456e67babfed51a6a23feff",
+          "targets": [
+            "THEIA Ubuntu 12.04 x64",
+            "everyone@bovia.com"
+          ],
+          "targets_sha256": "a84de97f4e20dcf24146de1c23b67c98aa33cd6aaed682769fc7b19810c5196c",
+          "iocs": [
+            "208.75.117.2",
+            "208.75.117.3",
+            "62.83.155.175",
+            "www.foo1.com",
+            "www.nasa.ng"
+          ],
+          "iocs_sha256": "5a08808dcee6b2601ca705d34169f416c2eeb5767a319a5498c1e8551cc8ce48",
+          "candidate_slice_rule": "Select only endpoints and exact triples present in the pinned historical event CSV, include the pinned historical node CSV identifiers, and add no nodes or edges outside those two sources.",
+          "candidate_slice_rule_sha256": "a67ac1cae2802ae9c63918a3aa9cef6342b85f5904d69270be4569c779caab9c",
+          "evidence_sha256": "cd6a93b8557ff5e9de713d3febecf7183ec459aaaf18e866035dbc45e366ddfe"
+        },
+        "query_graph_artifact_contract": {
+          "query_graph_format_version": "attackweaver-query-graph-v1",
+          "expert_review_format_version": "attackweaver-expert-review-v1",
+          "required_reviewer_count": 3,
+          "required_reviewer_role": "doctoral_researcher_in_system_security",
+          "reviewer_identity_rule": "three_distinct_caller_supplied_identities",
+          "independent_review_sha256_rule": "three_distinct_caller_supplied_digests",
+          "consensus_rule": "unanimous_approval_on_one_consensus_sha256",
+          "required_provenance_fields": [
+            "artifact_sha256",
+            "audit_sha256",
+            "consensus_sha256",
+            "graph_sha256",
+            "report_sha256",
+            "reviews"
+          ]
+        },
+        "materialize_ground_truth_inputs": {
+          "annotation": "parent_source_annotation_or_none",
+          "candidate_domain": "evidence_bound_candidate_slice",
+          "graph": "canonical_scenario_graph",
+          "dataset_sha256": "bound_dataset_sha256",
+          "graph_pair_labels": "reviewed_graph_pair_labels",
+          "edge_labels": "reviewed_edge_labels",
+          "query_graph_artifact": "three_review_query_graph_artifact",
+          "registry": "verified_scenario_registry",
+          "scenario_id": "paper_scenario_id"
+        }
+      }
+    },
+    {
+      "order": 4,
+      "scenario_id": "paper-004-e3-trace-firefox-backdoor-exploit",
+      "scenario_name": "Firefox Backdoor Exploit",
+      "data_source": "E3-Trace",
+      "data_family": "darpa_e3",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "E3-TRACE/node_trace_e3_firefox_0410",
+        "relative_path": "E3-TRACE/node_trace_e3_firefox_0410.csv",
+        "source_sha256": "f25388a6793aa3980ce95ae5bc6068b98f3c6db0c6babeddcbb82030c11c3761"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 5,
+      "scenario_id": "paper-005-e3-trace-browser-extension-dropper",
+      "scenario_name": "Browser Extension Dropper",
+      "data_source": "E3-Trace",
+      "data_family": "darpa_e3",
+      "materialization_mode": "reviewed_subscenario_projection",
+      "direct_csv": null,
+      "reviewed_subscenario_projection": {
+        "parent_source_family": "E3-TRACE",
+        "parent_source_csv": {
+          "annotation_scenario_id": "E3-TRACE/node_trace_e3_pine_0413",
+          "relative_path": "E3-TRACE/node_trace_e3_pine_0413.csv",
+          "source_sha256": "6d968b38aff1648c09fb6e62eaf85b0ab4ae5e8090ad9038720b9116877ccbdb"
+        },
+        "evidence": {
+          "official_report": {
+            "source_id": "pidsmaker-tc-ground-truth-report-e3",
+            "source_kind": "official_report",
+            "repository_url": "https://github.com/xinguohua/PIDSMaker",
+            "git_commit": "13980387aab8a6a32ef306230aca73fb248ba1df",
+            "repository_path": "Ground_Truth/TC_Ground_Truth_Report_E3_Update.pdf",
+            "local_path": null,
+            "sha256": "eccf295b566b8e981fe90e0f1aea61116bd5a5694441396af63f22a914cbc39c"
+          },
+          "report_section": "TC Ground Truth Report E3 Update, Section 3.15, pages 28-29",
+          "report_section_sha256": "8b0d0c652ecfd12e4048a814af0006cb67a01ab9972a00525838754d59c8906f",
+          "raw_window_sources": [
+            {
+              "source_id": "pidsmaker-e3-trace-pine-node",
+              "source_kind": "historical_node_csv",
+              "repository_url": "https://github.com/xinguohua/PIDSMaker",
+              "git_commit": "13980387aab8a6a32ef306230aca73fb248ba1df",
+              "repository_path": "Ground_Truth/orthrus/E3-TRACE/node_trace_e3_pine_0413.csv",
+              "local_path": "data/ground_truth/orthrus/E3-TRACE/node_trace_e3_pine_0413.csv",
+              "sha256": "6d968b38aff1648c09fb6e62eaf85b0ab4ae5e8090ad9038720b9116877ccbdb"
+            }
+          ],
+          "window": {
+            "start": "2018-04-13T12:43:00-04:00",
+            "end": "2018-04-13T12:53:59-04:00",
+            "basis": "official report event-log window in EDT"
+          },
+          "window_sha256": "a971a0ec144ba58759a9eda64278b272181b14fbc16a1dff4dc854dd5a931e38",
+          "targets": [
+            "TRACE Ubuntu 14.04 x64"
+          ],
+          "targets_sha256": "a6b58a21b823b3f955a323255b4a73227c88c589756131970f0a9a7c62b8787f",
+          "iocs": [
+            "/tmp/ztmp",
+            "162.66.239.75",
+            "17.146.0.252",
+            "www.allstate.com"
+          ],
+          "iocs_sha256": "1fad112b3df39cb85de5e5f63c1f920f7a09c3c4d78874b668ed2b610d6e4f26",
+          "candidate_slice_rule": "Select the canonical scenario events in the registered window that match a registered target or IOC, retain exact causal connectors between selected endpoints, and require every reviewed attack node to come from the pinned parent node CSV.",
+          "candidate_slice_rule_sha256": "01ee9fa9c6077309d9d061e4f02a872fb850fc00f3bd2b21a2b1579fd09471f6",
+          "evidence_sha256": "8ba0d7d60c247694a98ed9e90de7337e66e648932cab5c3ff0a0680802a0566b"
+        },
+        "query_graph_artifact_contract": {
+          "query_graph_format_version": "attackweaver-query-graph-v1",
+          "expert_review_format_version": "attackweaver-expert-review-v1",
+          "required_reviewer_count": 3,
+          "required_reviewer_role": "doctoral_researcher_in_system_security",
+          "reviewer_identity_rule": "three_distinct_caller_supplied_identities",
+          "independent_review_sha256_rule": "three_distinct_caller_supplied_digests",
+          "consensus_rule": "unanimous_approval_on_one_consensus_sha256",
+          "required_provenance_fields": [
+            "artifact_sha256",
+            "audit_sha256",
+            "consensus_sha256",
+            "graph_sha256",
+            "report_sha256",
+            "reviews"
+          ]
+        },
+        "materialize_ground_truth_inputs": {
+          "annotation": "parent_source_annotation_or_none",
+          "candidate_domain": "evidence_bound_candidate_slice",
+          "graph": "canonical_scenario_graph",
+          "dataset_sha256": "bound_dataset_sha256",
+          "graph_pair_labels": "reviewed_graph_pair_labels",
+          "edge_labels": "reviewed_edge_labels",
+          "query_graph_artifact": "three_review_query_graph_artifact",
+          "registry": "verified_scenario_registry",
+          "scenario_id": "paper_scenario_id"
+        }
+      }
+    },
+    {
+      "order": 6,
+      "scenario_id": "paper-006-e3-cadets-nginx-backdoor-exploit",
+      "scenario_name": "Nginx Backdoor Exploit",
+      "data_source": "E3-Cadets",
+      "data_family": "darpa_e3",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "E3-CADETS/node_Nginx_Backdoor_06",
+        "relative_path": "E3-CADETS/node_Nginx_Backdoor_06.csv",
+        "source_sha256": "8905ffa57f99e4cbbf4b78179850073020a70089ff3ce05716f15eb3e2357c69"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 7,
+      "scenario_id": "paper-007-e3-cadets-nginx-backdoor-scan",
+      "scenario_name": "Nginx Backdoor Scan",
+      "data_source": "E3-Cadets",
+      "data_family": "darpa_e3",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "E3-CADETS/node_Nginx_Backdoor_12",
+        "relative_path": "E3-CADETS/node_Nginx_Backdoor_12.csv",
+        "source_sha256": "41b60345dcb551b5899b11fb116dc240493931a97ea3acd92c19d9a8a7730e88"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 8,
+      "scenario_id": "paper-008-e3-cadets-nginx-backdoor-injection",
+      "scenario_name": "Nginx Backdoor Injection",
+      "data_source": "E3-Cadets",
+      "data_family": "darpa_e3",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "E3-CADETS/node_Nginx_Backdoor_13",
+        "relative_path": "E3-CADETS/node_Nginx_Backdoor_13.csv",
+        "source_sha256": "1234a11304ba52cc7a9f0e6a4d006f1c14dc044a5a9201eec1e7ba7e42fa2bff"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 9,
+      "scenario_id": "paper-009-e3-clearscope-firefox-exploit-injection",
+      "scenario_name": "Firefox Exploit Injection",
+      "data_source": "E3-ClearScope",
+      "data_family": "darpa_e3",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "E3-CLEARSCOPE/node_clearscope_e3_firefox_0411",
+        "relative_path": "E3-CLEARSCOPE/node_clearscope_e3_firefox_0411.csv",
+        "source_sha256": "4960ce62439656152acb93a6f01448b8cacab3d67939cbe917d60c1375aba76c"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 10,
+      "scenario_id": "paper-010-e3-clearscope-phishing-link-theft",
+      "scenario_name": "Phishing Link Theft",
+      "data_source": "E3-ClearScope",
+      "data_family": "darpa_e3",
+      "materialization_mode": "reviewed_subscenario_projection",
+      "direct_csv": null,
+      "reviewed_subscenario_projection": {
+        "parent_source_family": "E3-CLEARSCOPE",
+        "parent_source_csv": null,
+        "evidence": {
+          "official_report": {
+            "source_id": "pidsmaker-tc-ground-truth-report-e3",
+            "source_kind": "official_report",
+            "repository_url": "https://github.com/xinguohua/PIDSMaker",
+            "git_commit": "13980387aab8a6a32ef306230aca73fb248ba1df",
+            "repository_path": "Ground_Truth/TC_Ground_Truth_Report_E3_Update.pdf",
+            "local_path": null,
+            "sha256": "eccf295b566b8e981fe90e0f1aea61116bd5a5694441396af63f22a914cbc39c"
+          },
+          "report_section": "TC Ground Truth Report E3 Update, Section 4.2, page 32",
+          "report_section_sha256": "9338daa4aae80d476fd4345a0604cfd47e6d3c521e54e28f3d3649fdb3bd77b6",
+          "raw_window_sources": [
+            {
+              "source_id": "darpa-transparent-computing-e3-topic-registry",
+              "source_kind": "raw_window_registry",
+              "repository_url": "https://github.com/darpa-i2o/Transparent-Computing",
+              "git_commit": "244ae2401032ce92ac3b72f49b8039cae67d60d6",
+              "repository_path": "README-E3.md",
+              "local_path": null,
+              "sha256": "441be7b5f8781efc48e22f671b3efe1fff380879390dd85788af46d95b77bbb1"
+            }
+          ],
+          "window": {
+            "start": "2018-04-06T15:02:00-04:00",
+            "end": "2018-04-06T15:17:59-04:00",
+            "basis": "official report successful-link event window in EDT; excludes the 14:40 non-link attempt"
+          },
+          "window_sha256": "b4632fa9c3ef9c25d7c0bc143791c64b0412437503017d9f52e0bb4790c5eb30",
+          "targets": [
+            "ClearScope Android phone",
+            "bob@bovia.com"
+          ],
+          "targets_sha256": "925b8ae73f21123df737f57741ae535b6b5006f54a980ad714c5cdafe6d350d4",
+          "iocs": [
+            "208.75.117.2",
+            "208.75.117.3",
+            "62.83.155.175",
+            "www.foo1.com",
+            "www.nasa.ng"
+          ],
+          "iocs_sha256": "5a08808dcee6b2601ca705d34169f416c2eeb5767a319a5498c1e8551cc8ce48",
+          "candidate_slice_rule": "Select the canonical ClearScope events in the registered successful-link window whose raw attributes exactly match a registered target or IOC, retain exact causal connectors between selected endpoints, and use the pinned raw topic registry to identify the corresponding ClearScope E3 source streams.",
+          "candidate_slice_rule_sha256": "a7b6e4a2d9d8200cc3a948c77aa7788b1768814aeda773c1e8c872fd85ec495d",
+          "evidence_sha256": "8c37837a95a02d1f0dc06ba98b742c9d5875d68a06408618e27edc9c4b2f0bdb"
+        },
+        "query_graph_artifact_contract": {
+          "query_graph_format_version": "attackweaver-query-graph-v1",
+          "expert_review_format_version": "attackweaver-expert-review-v1",
+          "required_reviewer_count": 3,
+          "required_reviewer_role": "doctoral_researcher_in_system_security",
+          "reviewer_identity_rule": "three_distinct_caller_supplied_identities",
+          "independent_review_sha256_rule": "three_distinct_caller_supplied_digests",
+          "consensus_rule": "unanimous_approval_on_one_consensus_sha256",
+          "required_provenance_fields": [
+            "artifact_sha256",
+            "audit_sha256",
+            "consensus_sha256",
+            "graph_sha256",
+            "report_sha256",
+            "reviews"
+          ]
+        },
+        "materialize_ground_truth_inputs": {
+          "annotation": "parent_source_annotation_or_none",
+          "candidate_domain": "evidence_bound_candidate_slice",
+          "graph": "canonical_scenario_graph",
+          "dataset_sha256": "bound_dataset_sha256",
+          "graph_pair_labels": "reviewed_graph_pair_labels",
+          "edge_labels": "reviewed_edge_labels",
+          "query_graph_artifact": "three_review_query_graph_artifact",
+          "registry": "verified_scenario_registry",
+          "scenario_id": "paper_scenario_id"
+        }
+      }
+    },
+    {
+      "order": 11,
+      "scenario_id": "paper-011-atlas-web-flash-exploit",
+      "scenario_name": "Web Flash Exploit",
+      "data_source": "ATLAS",
+      "data_family": "atlas",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "atlasv2_h1/node_h1_s1",
+        "relative_path": "atlasv2_h1/node_h1_s1.csv",
+        "source_sha256": "1accb61bab1a718a69dd4a6e8f5b2d3c1f34ba5de79091667ca4b6db2c126a5c"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 12,
+      "scenario_id": "paper-012-atlas-malvertising-flash-exploit",
+      "scenario_name": "Malvertising Flash Exploit",
+      "data_source": "ATLAS",
+      "data_family": "atlas",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "atlasv2_h1/node_h1_s2",
+        "relative_path": "atlasv2_h1/node_h1_s2.csv",
+        "source_sha256": "ddf5f4e4754d1cb5edf1bc9d32af6fc4eaa7a5131aaaa2bfec002aa5e98c4f51"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 13,
+      "scenario_id": "paper-013-atlas-office-exploit-spam",
+      "scenario_name": "Office Exploit Spam",
+      "data_source": "ATLAS",
+      "data_family": "atlas",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "atlasv2_h1/node_h1_s3",
+        "relative_path": "atlasv2_h1/node_h1_s3.csv",
+        "source_sha256": "b4871427fd8f6446ec46e937e671f5ed6ce199f63b787a29f219c31793644d7c"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 14,
+      "scenario_id": "paper-014-atlas-word-hta-malware",
+      "scenario_name": "Word HTA Malware",
+      "data_source": "ATLAS",
+      "data_family": "atlas",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "atlasv2_h1/node_h1_s4",
+        "relative_path": "atlasv2_h1/node_h1_s4.csv",
+        "source_sha256": "557a0034036c5b510d651192b7cf0e272bcd00fa08daa8b0b01ed8713e5b8170"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 15,
+      "scenario_id": "paper-015-atlas-sogu-backdoor-attack",
+      "scenario_name": "SOGU Backdoor Attack",
+      "data_source": "ATLAS",
+      "data_family": "atlas",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "atlasv2_h1/node_h1_m1",
+        "relative_path": "atlasv2_h1/node_h1_m1.csv",
+        "source_sha256": "5afdb8e45ad135c860bc05f2a08e6229e4202714e0cce5328d23a6a9541699bc"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 16,
+      "scenario_id": "paper-016-atlas-adobe-spoofing-attack",
+      "scenario_name": "Adobe Spoofing Attack",
+      "data_source": "ATLAS",
+      "data_family": "atlas",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "atlasv2_h1/node_h1_m2",
+        "relative_path": "atlasv2_h1/node_h1_m2.csv",
+        "source_sha256": "869ad7302800f2f3a6474bbba10c3abed14b7ba4500b64808b04401ffa35e280"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 17,
+      "scenario_id": "paper-017-atlas-windows-journal-exploit",
+      "scenario_name": "Windows Journal Exploit",
+      "data_source": "ATLAS",
+      "data_family": "atlas",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "atlasv2_h1/node_h1_m3",
+        "relative_path": "atlasv2_h1/node_h1_m3.csv",
+        "source_sha256": "e96df8e902b9eab9cb344717f29919ae5ab80e870f41db751c7c1f9365772b94"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 18,
+      "scenario_id": "paper-018-atlas-vbscript-memory-exploit",
+      "scenario_name": "VBScript Memory Exploit",
+      "data_source": "ATLAS",
+      "data_family": "atlas",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "atlasv2_h1/node_h1_m4",
+        "relative_path": "atlasv2_h1/node_h1_m4.csv",
+        "source_sha256": "231425273342b78d7aa2a4ca1b732c28d6192f5c86d84117503b1fac14cb0443"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 19,
+      "scenario_id": "paper-019-atlas-rtf-delivery-attack",
+      "scenario_name": "RTF Delivery Attack",
+      "data_source": "ATLAS",
+      "data_family": "atlas",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "atlasv2_h1/node_h1_m5",
+        "relative_path": "atlasv2_h1/node_h1_m5.csv",
+        "source_sha256": "7b08a5813694ab978b5b003e8f7a31e0e63d239c262540f5b5230f809474c821"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 20,
+      "scenario_id": "paper-020-atlas-equation-editor-exploit",
+      "scenario_name": "Equation Editor Exploit",
+      "data_source": "ATLAS",
+      "data_family": "atlas",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "atlasv2_h1/node_h1_m6",
+        "relative_path": "atlasv2_h1/node_h1_m6.csv",
+        "source_sha256": "80b75ea6af576639d4ce2fcfef498839a3e3b80ab3b0515ed185f05511549520"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 21,
+      "scenario_id": "paper-021-e5-theia-firefox-drakon-apt",
+      "scenario_name": "Firefox Drakon APT",
+      "data_source": "E5-Theia",
+      "data_family": "darpa_e5",
+      "materialization_mode": "reviewed_subscenario_projection",
+      "direct_csv": null,
+      "reviewed_subscenario_projection": {
+        "parent_source_family": "E5-THEIA",
+        "parent_source_csv": {
+          "annotation_scenario_id": "E5-THEIA/node_THEIA_1_Firefox_Drakon_APT_BinFmt_Elevate_Inject",
+          "relative_path": "E5-THEIA/node_THEIA_1_Firefox_Drakon_APT_BinFmt_Elevate_Inject.csv",
+          "source_sha256": "f13984a6cbdb01039605a8aa6ed1ab735bb49258a1cb543ab42bc5f1f6cd8a9b"
+        },
+        "evidence": {
+          "official_report": {
+            "source_id": "pidsmaker-ta51-final-report-e5",
+            "source_kind": "official_report",
+            "repository_url": "https://github.com/xinguohua/PIDSMaker",
+            "git_commit": "13980387aab8a6a32ef306230aca73fb248ba1df",
+            "repository_path": "Ground_Truth/TA51_Final_report_E5.pdf",
+            "local_path": null,
+            "sha256": "aa12f7b93399159491f90fe036a88f1250c451809f686950e55edc0ee6a25d3b"
+          },
+          "report_section": "TA5.1 Final Report E5, Sections 8.6-8.6.3, page 79",
+          "report_section_sha256": "05eb4974bd8a78b8c7da7ae13583e777c016a7c1d737664c41b75f42bd8ea587",
+          "raw_window_sources": [
+            {
+              "source_id": "pidsmaker-e5-theia-composite-node",
+              "source_kind": "historical_node_csv",
+              "repository_url": "https://github.com/xinguohua/PIDSMaker",
+              "git_commit": "13980387aab8a6a32ef306230aca73fb248ba1df",
+              "repository_path": "Ground_Truth/orthrus/E5-THEIA/node_THEIA_1_Firefox_Drakon_APT_BinFmt_Elevate_Inject.csv",
+              "local_path": "data/ground_truth/orthrus/E5-THEIA/node_THEIA_1_Firefox_Drakon_APT_BinFmt_Elevate_Inject.csv",
+              "sha256": "f13984a6cbdb01039605a8aa6ed1ab735bb49258a1cb543ab42bc5f1f6cd8a9b"
+            }
+          ],
+          "window": {
+            "start": "2019-05-15T14:48:00-04:00",
+            "end": "2019-05-15T14:50:59-04:00",
+            "basis": "official report pre-setup Firefox Drakon event window in EDT"
+          },
+          "window_sha256": "b6d008060bddc82f16ee3c4c8332cba748a9d251a183ce9d62dad9d32742613a",
+          "targets": [
+            "128.55.12.110",
+            "ta1-theia-target-1"
+          ],
+          "targets_sha256": "712ac3cc968621b37b99651c5f2f3043df99229be67094e6f050ff50ad1ee713",
+          "iocs": [
+            "189.141.204.211",
+            "208.203.20.42",
+            "www.nhra.com"
+          ],
+          "iocs_sha256": "e5eec05849f4ea674630a30509df7447dd5ee5b09953de620f55f7a547518cb1",
+          "candidate_slice_rule": "Select the canonical scenario events in the registered pre-setup window that match a registered target or IOC, retain exact causal connectors between selected endpoints, and require every reviewed attack node to come from the pinned composite parent node CSV.",
+          "candidate_slice_rule_sha256": "c9704c702f16f528803cf7daec8535ebbc3f1f0d4dbb39715dfe36320b93cbc1",
+          "evidence_sha256": "7074ad58ed67f1b9276c21c22e523f74f1b1ab8f53a1173be78db4f53abc99c4"
+        },
+        "query_graph_artifact_contract": {
+          "query_graph_format_version": "attackweaver-query-graph-v1",
+          "expert_review_format_version": "attackweaver-expert-review-v1",
+          "required_reviewer_count": 3,
+          "required_reviewer_role": "doctoral_researcher_in_system_security",
+          "reviewer_identity_rule": "three_distinct_caller_supplied_identities",
+          "independent_review_sha256_rule": "three_distinct_caller_supplied_digests",
+          "consensus_rule": "unanimous_approval_on_one_consensus_sha256",
+          "required_provenance_fields": [
+            "artifact_sha256",
+            "audit_sha256",
+            "consensus_sha256",
+            "graph_sha256",
+            "report_sha256",
+            "reviews"
+          ]
+        },
+        "materialize_ground_truth_inputs": {
+          "annotation": "parent_source_annotation_or_none",
+          "candidate_domain": "evidence_bound_candidate_slice",
+          "graph": "canonical_scenario_graph",
+          "dataset_sha256": "bound_dataset_sha256",
+          "graph_pair_labels": "reviewed_graph_pair_labels",
+          "edge_labels": "reviewed_edge_labels",
+          "query_graph_artifact": "three_review_query_graph_artifact",
+          "registry": "verified_scenario_registry",
+          "scenario_id": "paper_scenario_id"
+        }
+      }
+    },
+    {
+      "order": 22,
+      "scenario_id": "paper-022-e5-theia-binfmt-elevate-setup",
+      "scenario_name": "BinFmt Elevate Setup",
+      "data_source": "E5-Theia",
+      "data_family": "darpa_e5",
+      "materialization_mode": "reviewed_subscenario_projection",
+      "direct_csv": null,
+      "reviewed_subscenario_projection": {
+        "parent_source_family": "E5-THEIA",
+        "parent_source_csv": {
+          "annotation_scenario_id": "E5-THEIA/node_THEIA_1_Firefox_Drakon_APT_BinFmt_Elevate_Inject",
+          "relative_path": "E5-THEIA/node_THEIA_1_Firefox_Drakon_APT_BinFmt_Elevate_Inject.csv",
+          "source_sha256": "f13984a6cbdb01039605a8aa6ed1ab735bb49258a1cb543ab42bc5f1f6cd8a9b"
+        },
+        "evidence": {
+          "official_report": {
+            "source_id": "pidsmaker-ta51-final-report-e5",
+            "source_kind": "official_report",
+            "repository_url": "https://github.com/xinguohua/PIDSMaker",
+            "git_commit": "13980387aab8a6a32ef306230aca73fb248ba1df",
+            "repository_path": "Ground_Truth/TA51_Final_report_E5.pdf",
+            "local_path": null,
+            "sha256": "aa12f7b93399159491f90fe036a88f1250c451809f686950e55edc0ee6a25d3b"
+          },
+          "report_section": "TA5.1 Final Report E5, Section 8.6.4, pages 80-81",
+          "report_section_sha256": "2d41ea4ae5fb9fa72f8165f4babdc617ce0466b826723e654308325b081f1a0c",
+          "raw_window_sources": [
+            {
+              "source_id": "pidsmaker-e5-theia-composite-node",
+              "source_kind": "historical_node_csv",
+              "repository_url": "https://github.com/xinguohua/PIDSMaker",
+              "git_commit": "13980387aab8a6a32ef306230aca73fb248ba1df",
+              "repository_path": "Ground_Truth/orthrus/E5-THEIA/node_THEIA_1_Firefox_Drakon_APT_BinFmt_Elevate_Inject.csv",
+              "local_path": "data/ground_truth/orthrus/E5-THEIA/node_THEIA_1_Firefox_Drakon_APT_BinFmt_Elevate_Inject.csv",
+              "sha256": "f13984a6cbdb01039605a8aa6ed1ab735bb49258a1cb543ab42bc5f1f6cd8a9b"
+            }
+          ],
+          "window": {
+            "start": "2019-05-15T14:51:00-04:00",
+            "end": "2019-05-15T14:54:59-04:00",
+            "basis": "official report benign-activity setup window in EDT"
+          },
+          "window_sha256": "dc3fa9f91ed310e7de6232b66e1025ae70f216c33f16b8ad13f223c5a4a8c8dd",
+          "targets": [
+            "128.55.12.110",
+            "ta1-theia-target-1"
+          ],
+          "targets_sha256": "712ac3cc968621b37b99651c5f2f3043df99229be67094e6f050ff50ad1ee713",
+          "iocs": [
+            "load_helper.ko",
+            "read_scan.ko"
+          ],
+          "iocs_sha256": "30b7e845fb78ce525a205387794be4a0e0cf3027372130093a065f025f648321",
+          "candidate_slice_rule": "Select the canonical scenario events in the registered setup window that exactly represent scp, ssh, insmod, or lsmod activity for the registered target or IOC, retain exact causal connectors between selected endpoints, and require every reviewed attack node to come from the pinned composite parent node CSV.",
+          "candidate_slice_rule_sha256": "18d1e7022f59e8f995c838032ced7d07fcb1c617bb80ef00fe8c834dcef88ac3",
+          "evidence_sha256": "d66c1299a6d168f27cb47029ed5fc1081d7022959da0cca4b7eddfaf1041d330"
+        },
+        "query_graph_artifact_contract": {
+          "query_graph_format_version": "attackweaver-query-graph-v1",
+          "expert_review_format_version": "attackweaver-expert-review-v1",
+          "required_reviewer_count": 3,
+          "required_reviewer_role": "doctoral_researcher_in_system_security",
+          "reviewer_identity_rule": "three_distinct_caller_supplied_identities",
+          "independent_review_sha256_rule": "three_distinct_caller_supplied_digests",
+          "consensus_rule": "unanimous_approval_on_one_consensus_sha256",
+          "required_provenance_fields": [
+            "artifact_sha256",
+            "audit_sha256",
+            "consensus_sha256",
+            "graph_sha256",
+            "report_sha256",
+            "reviews"
+          ]
+        },
+        "materialize_ground_truth_inputs": {
+          "annotation": "parent_source_annotation_or_none",
+          "candidate_domain": "evidence_bound_candidate_slice",
+          "graph": "canonical_scenario_graph",
+          "dataset_sha256": "bound_dataset_sha256",
+          "graph_pair_labels": "reviewed_graph_pair_labels",
+          "edge_labels": "reviewed_edge_labels",
+          "query_graph_artifact": "three_review_query_graph_artifact",
+          "registry": "verified_scenario_registry",
+          "scenario_id": "paper_scenario_id"
+        }
+      }
+    },
+    {
+      "order": 23,
+      "scenario_id": "paper-023-e5-theia-firefox-drakon-apt-binfmt",
+      "scenario_name": "Firefox Drakon APT BinFmt",
+      "data_source": "E5-Theia",
+      "data_family": "darpa_e5",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "E5-THEIA/node_THEIA_1_Firefox_Drakon_APT_BinFmt_Elevate_Inject",
+        "relative_path": "E5-THEIA/node_THEIA_1_Firefox_Drakon_APT_BinFmt_Elevate_Inject.csv",
+        "source_sha256": "f13984a6cbdb01039605a8aa6ed1ab735bb49258a1cb543ab42bc5f1f6cd8a9b"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 24,
+      "scenario_id": "paper-024-e5-cadets-nginx-drakon-apt-1",
+      "scenario_name": "Nginx Drakon APT 1",
+      "data_source": "E5-Cadets",
+      "data_family": "darpa_e5",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "E5-CADETS/node_Nginx_Drakon_APT",
+        "relative_path": "E5-CADETS/node_Nginx_Drakon_APT.csv",
+        "source_sha256": "2e5327b94fef4751c9edc8f530b5ff6b5cea867ef403fff33280d2672fa42c07"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 25,
+      "scenario_id": "paper-025-e5-cadets-nginx-drakon-apt-2",
+      "scenario_name": "Nginx Drakon APT 2",
+      "data_source": "E5-Cadets",
+      "data_family": "darpa_e5",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "E5-CADETS/node_Nginx_Drakon_APT_17",
+        "relative_path": "E5-CADETS/node_Nginx_Drakon_APT_17.csv",
+        "source_sha256": "10c3d8f11aa11f53a1fefa7fb84519e5a7a52be31ba805a696bb92e034949918"
+      },
+      "reviewed_subscenario_projection": null
+    },
+    {
+      "order": 26,
+      "scenario_id": "paper-026-optc-plain-powershell-empire",
+      "scenario_name": "Plain PowerShell Empire",
+      "data_source": "OpTC",
+      "data_family": "optc",
+      "materialization_mode": "direct_csv",
+      "direct_csv": {
+        "annotation_scenario_id": "h201/node_h201_0923",
+        "relative_path": "h201/node_h201_0923.csv",
+        "source_sha256": "b43c03d547b8d00b27a7b6faee6efdec4d4dcb47d992419147ce80363ad26d0e"
+      },
+      "reviewed_subscenario_projection": null
+    }
+  ],
+  "registry_sha256": "b631412c7d506db4642ad387043a06324cd9dafe79ed6fee0dae1e52afedb7a0"
+}

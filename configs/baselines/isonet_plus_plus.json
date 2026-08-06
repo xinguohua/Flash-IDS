@@ -1,0 +1,30 @@
+{
+  "schema_version": "attackweaver.baseline-config.v1",
+  "method": "IsoNet++",
+  "seed": 2026,
+  "node_feature_dim": 32,
+  "edge_feature_dim": 32,
+  "threshold": 0.5,
+  "algorithm_provenance": {
+    "method_name": "IsoNet++",
+    "paper_citation_key": "ramachandran2024iteratively",
+    "paper_title": "Iteratively Refined Early Interaction Alignment for Subgraph Matching Based Graph Retrieval",
+    "publication_year": 2024,
+    "implementation_origin": "independent_attackweaver_reimplementation",
+    "implementation_basis": "paper_algorithm_contract",
+    "source_description": "Paper-described compared-method family: type-constrained injective node alignment with early cross-graph interaction."
+  },
+  "release_implementation_choices": {
+    "scope": "first-party executable paper-compatibility baseline",
+    "alignment": "type-masked temperature cosine with iterative row normalization and column-cap projection",
+    "interaction_timing": "cross-graph messages in every structural round",
+    "structural_encoder": "directed incoming/outgoing messages with shared cross-update",
+    "implementation_ownership": "AttackWeaver first-party reimplementation"
+  },
+  "hyperparameters": {
+    "hidden_dim": 32,
+    "alignment_rounds": 3,
+    "sinkhorn_iterations": 5,
+    "temperature": 0.2
+  }
+}

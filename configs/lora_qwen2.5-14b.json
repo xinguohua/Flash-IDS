@@ -1,0 +1,12 @@
+{
+  "base_model_id": "Qwen/Qwen2.5-14B",
+  "base_model_revision": "97e1e76335b7017d8f67c08a19d103c0504298c9",
+  "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+  "seed": 2026,
+  "max_length": 2048,
+  "per_device_batch_size": 1,
+  "gradient_accumulation_steps": 8,
+  "rank": 8,
+  "learning_rate": 0.0001,
+  "epochs": 5
+}

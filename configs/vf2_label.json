@@ -1,0 +1,6 @@
+{
+  "edge_label": "relation",
+  "node_label": "type",
+  "respect_direction": true,
+  "subgraph_semantics": "monomorphic"
+}

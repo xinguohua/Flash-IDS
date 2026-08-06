@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/query_review_bundle.schema.json",
+  "title": "AttackWeaver complete paper query-review bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "scenario_registry_path",
+    "scenario_registry_file_sha256",
+    "entries",
+    "bundle_sha256"
+  ],
+  "properties": {
+    "format_version": {
+      "const": "attackweaver-query-review-bundle-v1"
+    },
+    "scenario_registry_path": {
+      "const": "configs/paper_scenarios.json"
+    },
+    "scenario_registry_file_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 26,
+      "maxItems": 26,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scenario_id",
+          "query_artifact_path",
+          "query_artifact_file_sha256"
+        ],
+        "properties": {
+          "scenario_id": {"type": "string", "minLength": 1},
+          "query_artifact_path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+          },
+          "query_artifact_file_sha256": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    },
+    "bundle_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
