@@ -17,6 +17,7 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 PAYLOADS = (
     "manuscript_results.csv",
+    "website_dataset_summary.csv",
     "rq3/ablation_e3_theia.csv",
     "rq3/figures/community_f1.pdf",
     "rq3/figures/community_f1.png",
