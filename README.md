@@ -49,9 +49,8 @@ python -m pytest -q
 ## Reproduction
 
 See [`REPRODUCTION.md`](REPRODUCTION.md) for dataset preparation, training,
-evaluation, and figure-generation commands. Additional file-level references
-are available in [`ARTIFACTS.md`](ARTIFACTS.md) and
-[`PAPER_IMPLEMENTATION_MAP.md`](PAPER_IMPLEMENTATION_MAP.md).
+evaluation, and figure-generation commands. Additional artifact details are
+available in [`ARTIFACTS.md`](ARTIFACTS.md).
 
 ## Repository structure
 
