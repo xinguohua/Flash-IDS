@@ -3,77 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AttackWeaver · Official implementation and artifact</title>
+  <title>AttackWeaver</title>
   <style>
-    :root { --ink:#13222f; --muted:#5b6975; --line:#d9e2e8; --accent:#a95f2b; --accent2:#185e71; --soft:#f4f7f8; --paper:#fffaf4; }
+    :root { --ink:#142331; --muted:#5d6a75; --line:#d9e2e8; --accent:#236f83; --soft:#f5f7f8; }
     * { box-sizing:border-box; }
-    body { margin:0; color:var(--ink); font:16px/1.58 Arial,sans-serif; background:#fff; }
-    main { max-width:1120px; margin:auto; padding:38px 30px 52px; }
-    .eyebrow { color:var(--accent); font-size:12px; font-weight:800; letter-spacing:.11em; text-transform:uppercase; }
-    h1 { max-width:950px; margin:.35rem 0 .8rem; font:700 38px/1.14 Georgia,serif; }
-    h2 { margin:2rem 0 .7rem; font:700 25px/1.2 Georgia,serif; }
-    h3 { margin:.15rem 0 .4rem; font-size:17px; }
-    p { margin:.55rem 0; }
-    .lede { max-width:970px; color:#334451; font-size:18px; }
-    .numbers { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:11px; margin:26px 0; }
-    .number { padding:16px; border:1px solid var(--line); border-top:3px solid var(--accent); background:var(--soft); }
-    .number b { display:block; font-size:25px; line-height:1.2; }
-    .number span { color:var(--muted); font-size:13px; }
-    .pipeline { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px; margin:18px 0 26px; }
-    .stage { position:relative; padding:19px; border:1px solid var(--line); border-radius:9px; background:white; }
-    .stage strong { color:var(--accent2); font-size:12px; letter-spacing:.08em; }
-    .artifact { display:grid; grid-template-columns:1.15fr .85fr; gap:16px; align-items:stretch; }
-    .panel { padding:18px 20px; border:1px solid var(--line); border-radius:9px; }
-    .panel.paper { background:var(--paper); border-left:4px solid var(--accent); }
-    .panel ul { margin:.45rem 0 0; padding-left:20px; }
-    code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.92em; }
-    @media (max-width:800px) { .numbers,.pipeline { grid-template-columns:1fr 1fr; } .artifact { grid-template-columns:1fr; } }
-    @media (max-width:510px) { main { padding:27px 18px 40px; } h1 { font-size:31px; } .numbers,.pipeline { grid-template-columns:1fr; } }
+    body { margin:0; color:var(--ink); font:16px/1.55 Arial,sans-serif; background:#fff; }
+    main { max-width:960px; margin:auto; padding:48px 28px; }
+    .eyebrow { color:var(--accent); font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+    h1 { margin:.45rem 0 .8rem; font:700 38px/1.15 Georgia,serif; }
+    .summary { max-width:780px; color:var(--muted); font-size:18px; }
+    .resources { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:30px; }
+    .resource { padding:18px 20px; border:1px solid var(--line); border-radius:9px; background:var(--soft); }
+    .resource h2 { margin:0 0 .35rem; font-size:17px; }
+    .resource p { margin:0; color:var(--muted); }
+    a { color:var(--accent); font-weight:700; text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    @media (max-width:640px) { main { padding:32px 18px; } h1 { font-size:31px; } .resources { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
 <main>
-  <div class="eyebrow">Official implementation · executable artifact</div>
-  <h1>AttackWeaver: Match then Reason through GNN–LLM Synergy</h1>
-  <p class="lede">AttackWeaver turns threat-report evidence into audit-log-grounded attack chains. It constructs typed provenance graphs, preserves behavior through process–resource communities, learns a compact evidence graph with a cross-graph GNN, and lets a grounded LLM select exclusively from observed candidate edges.</p>
+  <div class="eyebrow">AttackWeaver</div>
+  <h1>Match then Reason through GNN–LLM Synergy for Provenance-based Threat Hunting</h1>
+  <p class="summary">Code and supplementary materials associated with the paper.</p>
 
-  <section class="numbers" aria-label="Released artifact scope">
-    <div class="number"><b>3,915</b><span>hash-verified instruction records</span></div>
-    <div class="number"><b>26</b><span>ordered evaluation scenarios</span></div>
-    <div class="number"><b>1,720</b><span>deterministic RQ1–RQ7 execution points</span></div>
-    <div class="number"><b>296</b><span>structured manuscript-result rows</span></div>
+  <section class="resources" aria-label="Paper resources">
+    <article class="resource">
+      <h2><a href="https://github.com/xinguohua/Flash-IDS">Source code</a></h2>
+      <p>Implementation and paper configuration.</p>
+    </article>
+    <article class="resource">
+      <h2><a href="https://github.com/xinguohua/Flash-IDS/blob/main/attackweaver/prompts.py">Prompt templates</a></h2>
+      <p>Prompts used by the reasoning component.</p>
+    </article>
+    <article class="resource">
+      <h2><a href="https://github.com/xinguohua/Flash-IDS/tree/main/data/ground_truth">Graph pairs and annotations</a></h2>
+      <p>Evaluation labels and annotations.</p>
+    </article>
+    <article class="resource">
+      <h2><a href="https://github.com/xinguohua/Flash-IDS/tree/main/results/reported/rq4">RQ4 files</a></h2>
+      <p>Tables and figures used by the project page.</p>
+    </article>
   </section>
-
-  <section class="pipeline" aria-label="AttackWeaver pipeline">
-    <article class="stage"><strong>01 · PARTITION</strong><h3>Behavior-preserving communities</h3><p>Process lineage and shared-resource access define weighted Leiden communities over the canonical provenance graph.</p></article>
-    <article class="stage"><strong>02 · MATCH</strong><h3>Compact evidence graph</h3><p>A five-layer type-aligned matcher learns provenance-edge retention probabilities and re-matches the soft selected graph.</p></article>
-    <article class="stage"><strong>03 · REASON</strong><h3>Grounded path reconstruction</h3><p>Global top-<i>K</i> anchors drive bidirectional temporal traversal; candidate IDs make every LLM choice mechanically verifiable.</p></article>
-  </section>
-
-  <section class="artifact">
-    <div class="panel">
-      <h3>Complete paper correspondence</h3>
-      <ul>
-        <li>Eight pinned dataset-release views for DARPA E3/E5, OpTC, and ATLAS.</li>
-        <li>Raw-record → normalized-event → canonical-edge → continuous-path evidence binding.</li>
-        <li>Three-review consensus contracts for report queries and evidence-bound scenario projections.</li>
-        <li>TransE, AttackWeaver matcher, five baselines, three explainers, Qwen LoRA, GPT-4o comparison, and RQ3–RQ7 perturbation/sweep runners.</li>
-        <li>Five fixed seeds, resumable execution, stage timing, host/CUDA/<code>nvidia-smi</code> memory, and hash-bound aggregation.</li>
-      </ul>
-    </div>
-    <div class="panel paper">
-      <h3>Manuscript-reported reference</h3>
-      <p><b>99.7%</b> maximum graph-matching accuracy</p>
-      <p><b>93.21%</b> average attack-node coverage</p>
-      <p><b>96.28%</b> average precision · <b>3.18%</b> FPR</p>
-      <p><b>57.69%</b> average workload reduction</p>
-      <p>Released tables retain the manuscript provenance class; regenerated runs are stored as separately signed measurements.</p>
-    </div>
-  </section>
-
-  <!-- Resource navigation is rendered as a compact two-by-three native
-       Google Sites button grid below this embed so every destination remains
-       interactive outside the iframe. -->
 </main>
 </body>
 </html>
