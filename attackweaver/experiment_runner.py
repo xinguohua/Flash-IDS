@@ -1,10 +1,10 @@
 """Hash-bound, resumable execution loop for the RQ3 and RQ4 experiments.
 
 The runner never invents measurements.  Every completed point is produced by
-an explicit evaluator call returning finite metrics and the SHA-256 identity
-of its measured artifact.  Specifications and results are independently
-hashed, while an atomically replaced ledger supports one-point execution and
-safe resume after interruption.
+an explicit evaluator call returning finite metrics and the verified bytes of
+its measured artifact.  Specifications and results are independently hashed,
+while an atomically replaced ledger supports one-point execution and safe
+resume after interruption.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 from types import MappingProxyType
@@ -32,10 +33,13 @@ from typing import (
 )
 
 from .ablations import AblationConfig, one_factor_ablation_matrix
+from .paper_cell_evidence import derive_observation_metrics
+from .raw_evidence_producer import verify_producer_provenance
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
-_LEDGER_VERSION = "attackweaver-experiment-ledger-v1"
+_LEDGER_VERSION = "attackweaver-experiment-ledger-v4"
+_EXPERIMENT_EVIDENCE_VERSION = "attackweaver-experiment-evidence-v3"
 _EXPERIMENTS = frozenset({"rq3", "rq4"})
 _SWEEP_PATHS = {
     "gamma": ("partition", "gamma"),
@@ -44,6 +48,36 @@ _SWEEP_PATHS = {
     "max_depth": ("reasoning", "max_depth"),
     "top_k": ("reasoning", "top_k"),
 }
+RQ4_DATASETS = (
+    "E3-Theia",
+    "E3-Trace",
+    "E3-Cadets",
+    "E3-ClearScope",
+    "E5-Theia",
+    "E5-Cadets",
+    "OpTC",
+    "ATLAS",
+)
+RQ4_DEFAULT_DATASET = "E3-Trace"
+RQ4_MATCHING_METRICS = (
+    "graph.accuracy",
+    "graph.precision",
+    "graph.recall",
+    "node.coverage",
+    "node.workload_reduction",
+    "stage_seconds.search",
+)
+RQ4_REASONING_METRICS = (
+    "node.coverage",
+    "node.workload_reduction",
+    "stage_seconds.reconstruction",
+)
+RQ3_METRICS = (
+    "graph.precision",
+    "graph.recall",
+    "node.coverage",
+    "node.workload_reduction",
+)
 JsonScalar = Union[str, int, float, bool, None]
 
 
@@ -59,6 +93,14 @@ def _canonical_bytes(value: object) -> bytes:
 
 def _sha256_json(value: object) -> str:
     return hashlib.sha256(_canonical_bytes(value)).hexdigest()
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def _require_text(name: str, value: object) -> str:
@@ -102,7 +144,14 @@ def _strict_json_loads(payload: str) -> Any:
             result[key] = value
         return result
 
-    return json.loads(payload, object_pairs_hook=reject_duplicates)
+    def reject_constant(value: str) -> object:
+        raise ValueError(f"non-finite JSON number: {value}")
+
+    return json.loads(
+        payload,
+        object_pairs_hook=reject_duplicates,
+        parse_constant=reject_constant,
+    )
 
 
 def _freeze_json(value: object, name: str) -> object:
@@ -225,6 +274,7 @@ class RunSpec:
             "baseline_config_sha256": self.baseline_config_sha256,
             "configuration": _thaw_json(self.configuration),
             "dataset_id": self.dataset_id,
+            "expected_metrics": list(self.expected_metrics),
             "experiment": self.experiment,
             "run_id": self.run_id,
             "seed": self.seed,
@@ -232,6 +282,16 @@ class RunSpec:
             "sweep_value": self.sweep_value,
             "variant_id": self.variant_id,
         }
+
+    @property
+    def expected_metrics(self) -> Tuple[str, ...]:
+        """Return the exact raw-evidence metric contract for this point."""
+
+        if self.experiment == "rq3":
+            return RQ3_METRICS
+        if self.sweep_parameter in {"max_depth", "top_k"}:
+            return RQ4_REASONING_METRICS
+        return RQ4_MATCHING_METRICS
 
     @property
     def spec_sha256(self) -> str:
@@ -252,6 +312,7 @@ class RunSpec:
                 "baseline_config_sha256",
                 "configuration",
                 "dataset_id",
+                "expected_metrics",
                 "experiment",
                 "run_id",
                 "seed",
@@ -275,6 +336,8 @@ class RunSpec:
             sweep_parameter=payload["sweep_parameter"],
             sweep_value=payload["sweep_value"],
         )
+        if payload["expected_metrics"] != list(spec.expected_metrics):
+            raise ValueError("run specification expected_metrics mismatch")
         if payload["spec_sha256"] != spec.spec_sha256:
             raise ValueError("run specification SHA-256 mismatch")
         return spec
@@ -282,10 +345,12 @@ class RunSpec:
 
 @dataclass(frozen=True)
 class EvaluationResult:
-    """The only result type accepted from an experiment evaluator."""
+    """Repository-derived metrics plus the retained raw observation artifact."""
 
     metrics: Mapping[str, float]
     artifact_sha256: str
+    artifact_path: Optional[Union[str, Path]] = None
+    artifact_payload: Optional[Mapping[str, object]] = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "metrics", _normalize_metrics(self.metrics))
@@ -294,6 +359,106 @@ class EvaluationResult:
             "artifact_sha256",
             _require_sha256("artifact_sha256", self.artifact_sha256),
         )
+        if self.artifact_path is None:
+            raise ValueError("artifact_path is required for raw experiment evidence")
+        if isinstance(self.artifact_path, Path):
+            path = self.artifact_path.expanduser()
+        else:
+            path = Path(_require_text("artifact_path", self.artifact_path)).expanduser()
+        if not path.is_absolute():
+            raise ValueError("artifact_path must be absolute")
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("artifact_path must identify an existing regular file")
+        resolved = path.resolve()
+        actual = _sha256_file(resolved)
+        if actual != self.artifact_sha256:
+            raise ValueError("artifact_path bytes do not match artifact_sha256")
+        object.__setattr__(self, "artifact_path", resolved)
+        if self.artifact_payload is not None:
+            frozen = _freeze_json(self.artifact_payload, "artifact_payload")
+            if not isinstance(frozen, Mapping):
+                raise TypeError("artifact_payload must be a JSON object")
+            object.__setattr__(self, "artifact_payload", frozen)
+
+
+def _derive_experiment_evidence(
+    specification: RunSpec,
+    artifact_path: Union[str, Path],
+    artifact_sha256: str,
+) -> Tuple[Mapping[str, float], Mapping[str, object]]:
+    """Reopen one raw evidence artifact and derive its exact planned metrics."""
+
+    path = Path(artifact_path).expanduser()
+    if not path.is_absolute() or path.is_symlink() or not path.is_file():
+        raise ValueError("experiment evidence must be an absolute regular file")
+    path = path.resolve()
+    if _sha256_file(path) != _require_sha256(
+        "artifact_sha256", artifact_sha256
+    ):
+        raise ValueError("experiment evidence bytes do not match artifact_sha256")
+    try:
+        payload = _strict_json_loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("experiment evidence must be duplicate-free JSON") from exc
+    if not isinstance(payload, Mapping):
+        raise TypeError("experiment evidence must contain a JSON object")
+    _exact_keys(
+        payload,
+        (
+            "domain_asset_name",
+            "domain_file_sha256",
+            "domain_output_id",
+            "domain_template_file_sha256",
+            "evaluation_domain",
+            "format_version",
+            "observations",
+            "producer_provenance",
+            "run_id",
+            "seed",
+            "spec_sha256",
+        ),
+        "experiment evidence",
+    )
+    if payload["format_version"] != _EXPERIMENT_EVIDENCE_VERSION:
+        raise ValueError("unsupported experiment evidence format_version")
+    if payload["run_id"] != specification.run_id:
+        raise ValueError("experiment evidence run_id mismatch")
+    if payload["spec_sha256"] != specification.spec_sha256:
+        raise ValueError("experiment evidence spec_sha256 mismatch")
+    if payload["seed"] != specification.seed:
+        raise ValueError("experiment evidence seed mismatch")
+    verify_producer_provenance(payload)
+    domain_asset_name = _require_text(
+        "experiment evidence domain_asset_name", payload["domain_asset_name"]
+    )
+    domain_file_sha256 = _require_sha256(
+        "experiment evidence domain_file_sha256", payload["domain_file_sha256"]
+    )
+    domain_template_file_sha256 = _require_sha256(
+        "experiment evidence domain_template_file_sha256",
+        payload["domain_template_file_sha256"],
+    )
+    if payload["domain_output_id"] is not None:
+        raise ValueError("focused experiment evidence cannot use a runtime domain")
+    if domain_file_sha256 != domain_template_file_sha256:
+        raise ValueError("static experiment domain differs from its template")
+    if (
+        specification.asset_sha256.get(domain_asset_name)
+        != domain_template_file_sha256
+    ):
+        raise ValueError("experiment evidence domain is not a bound run asset")
+    domain = payload["evaluation_domain"]
+    if not isinstance(domain, Mapping):
+        raise TypeError("experiment evidence evaluation_domain must be an object")
+    metrics = derive_observation_metrics(
+        payload["observations"],
+        planned_metrics=specification.expected_metrics,
+        unit_id=specification.dataset_id,
+        scenario_id=None,
+        evaluation_domain=domain,
+        available_asset_sha256=specification.asset_sha256,
+    )
+    return metrics, payload
 
 
 @runtime_checkable
@@ -305,11 +470,12 @@ class ExperimentEvaluator(Protocol):
 
 
 class SubprocessExperimentEvaluator:
-    """Execute one measured experiment command per specification.
+    """Execute one raw-observation command per specification.
 
-    The command receives the canonical :class:`RunSpec` JSON on standard input
-    and must return exactly ``metrics`` plus ``artifact_sha256`` on standard
-    output.  Invocation uses an argument vector directly and never a shell.
+    The command receives the canonical :class:`RunSpec` JSON on standard input.
+    It may return only ``evidence_path`` and ``evidence_sha256``.  The referenced
+    regular file is reopened and every planned metric is derived by repository
+    code.  Invocation uses an argument vector directly and never a shell.
     """
 
     def __init__(
@@ -328,33 +494,72 @@ class SubprocessExperimentEvaluator:
             or timeout_seconds <= 0
         ):
             raise ValueError("timeout_seconds must be finite and positive")
-        self.command = values
+        effective = list(values)
+        executable = Path(values[0]).expanduser()
+        if not executable.is_absolute():
+            resolved_executable = shutil.which(values[0])
+            if resolved_executable is None:
+                raise ValueError(f"evaluator executable is not available: {values[0]}")
+            executable = Path(resolved_executable)
+        if not executable.is_file():
+            raise ValueError("evaluator executable must be a regular file")
+        effective[0] = str(executable.resolve())
+        file_bindings: Dict[str, Mapping[str, object]] = {}
+        for index, value in enumerate(effective):
+            path = Path(value).expanduser()
+            if not path.is_file():
+                continue
+            resolved = path.resolve()
+            effective[index] = str(resolved)
+            file_bindings[str(index)] = {
+                "bytes": resolved.stat().st_size,
+                "path": str(resolved),
+                "sha256": _sha256_file(resolved),
+            }
+        self.command = tuple(effective)
+        self._file_bindings = MappingProxyType(dict(file_bindings))
         self.timeout_seconds = float(timeout_seconds)
+        self.cwd = Path.cwd().resolve()
+        self._environment = MappingProxyType(dict(os.environ))
+        self._environment_sha256 = MappingProxyType(
+            {
+                name: hashlib.sha256(value.encode("utf-8")).hexdigest()
+                for name, value in sorted(self._environment.items())
+            }
+        )
 
     @property
     def identity_sha256(self) -> str:
-        file_bindings = {}
-        for index, value in enumerate(self.command):
-            path = Path(value).expanduser()
-            if path.is_file():
-                file_bindings[str(index)] = {
-                    "bytes": path.stat().st_size,
-                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-                }
         return _sha256_json(
             {
                 "command": list(self.command),
-                "file_bindings": file_bindings,
-                "protocol": "attackweaver-subprocess-evaluator-v1",
+                "cwd": str(self.cwd),
+                "environment_sha256": dict(self._environment_sha256),
+                "file_bindings": dict(self._file_bindings),
+                "protocol": "attackweaver-subprocess-evaluator-v2",
+                "timeout_seconds": self.timeout_seconds,
             }
         )
+
+    def _verify_command_files(self) -> None:
+        for binding in self._file_bindings.values():
+            path = Path(str(binding["path"]))
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("a bound evaluator command file is unavailable")
+            if path.stat().st_size != binding["bytes"] or _sha256_file(
+                path
+            ) != binding["sha256"]:
+                raise ValueError("a bound evaluator command file changed")
 
     def __call__(self, specification: RunSpec) -> EvaluationResult:
         if not isinstance(specification, RunSpec):
             raise TypeError("subprocess evaluator requires a RunSpec")
+        self._verify_command_files()
         try:
             completed = subprocess.run(
                 list(self.command),
+                cwd=str(self.cwd),
+                env=dict(self._environment),
                 input=json.dumps(
                     specification.to_dict(),
                     ensure_ascii=False,
@@ -381,11 +586,34 @@ class SubprocessExperimentEvaluator:
             payload = _strict_json_loads(completed.stdout)
         except (json.JSONDecodeError, ValueError) as exc:
             raise ValueError("experiment evaluator returned invalid JSON") from exc
-        _exact_keys(payload, ("artifact_sha256", "metrics"), "evaluator result")
-        return EvaluationResult(
-            metrics=payload["metrics"],
-            artifact_sha256=payload["artifact_sha256"],
+        if not isinstance(payload, Mapping):
+            raise TypeError("experiment evaluator result must be a JSON object")
+        _exact_keys(
+            payload,
+            ("evidence_path", "evidence_sha256"),
+            "experiment evaluator result",
         )
+        evidence_path = Path(
+            _require_text("evidence_path", payload["evidence_path"])
+        ).expanduser()
+        if not evidence_path.is_absolute():
+            raise ValueError("evidence_path must be absolute")
+        evidence_sha256 = _require_sha256(
+            "evidence_sha256", payload["evidence_sha256"]
+        )
+        metrics, evidence = _derive_experiment_evidence(
+            specification,
+            evidence_path,
+            evidence_sha256,
+        )
+        self._verify_command_files()
+        result = EvaluationResult(
+            metrics=metrics,
+            artifact_sha256=evidence_sha256,
+            artifact_path=evidence_path,
+            artifact_payload=evidence,
+        )
+        return result
 
 
 @dataclass(frozen=True)
@@ -398,6 +626,7 @@ class RunArtifact:
     evaluator_sha256: str
     metrics: Mapping[str, float]
     output_artifact_sha256: str
+    output_artifact_path: Optional[str] = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "run_id", _require_text("run_id", self.run_id))
@@ -420,12 +649,48 @@ class RunArtifact:
                 "output_artifact_sha256", self.output_artifact_sha256
             ),
         )
+        if self.output_artifact_path is None:
+            raise ValueError("run artifact must retain its raw evidence path")
+        supplied = Path(
+            _require_text("output_artifact_path", self.output_artifact_path)
+        ).expanduser()
+        if not supplied.is_absolute():
+            raise ValueError("output_artifact_path must be absolute")
+        if supplied.is_symlink() or not supplied.is_file():
+            raise ValueError(
+                "output_artifact_path must identify an existing regular file"
+            )
+        resolved = supplied.resolve()
+        if (
+            _sha256_file(resolved)
+            != self.output_artifact_sha256
+        ):
+            raise ValueError(
+                "output_artifact_path bytes do not match output_artifact_sha256"
+            )
+        object.__setattr__(self, "output_artifact_path", str(resolved))
+
+    def verify_output_artifact(self, *, required: bool = True) -> None:
+        """Re-read a retained measurement artifact and verify its digest."""
+
+        if self.output_artifact_path is None:
+            raise ValueError("run artifact must retain its raw evidence path")
+        path = Path(self.output_artifact_path)
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(
+                "output_artifact_path must identify an existing regular file"
+            )
+        if _sha256_file(path) != self.output_artifact_sha256:
+            raise ValueError(
+                "output_artifact_path bytes do not match output_artifact_sha256"
+            )
 
     def _content_dict(self) -> Dict[str, object]:
         return {
             "evaluator_id": self.evaluator_id,
             "evaluator_sha256": self.evaluator_sha256,
             "metrics": dict(self.metrics),
+            "output_artifact_path": self.output_artifact_path,
             "output_artifact_sha256": self.output_artifact_sha256,
             "run_id": self.run_id,
             "spec_sha256": self.spec_sha256,
@@ -448,6 +713,7 @@ class RunArtifact:
                 "evaluator_id",
                 "evaluator_sha256",
                 "metrics",
+                "output_artifact_path",
                 "output_artifact_sha256",
                 "record_sha256",
                 "run_id",
@@ -461,6 +727,7 @@ class RunArtifact:
             evaluator_id=payload["evaluator_id"],
             evaluator_sha256=payload["evaluator_sha256"],
             metrics=payload["metrics"],
+            output_artifact_path=payload["output_artifact_path"],
             output_artifact_sha256=payload["output_artifact_sha256"],
         )
         if payload["record_sha256"] != artifact.record_sha256:
@@ -521,6 +788,23 @@ class ExperimentLedger:
                 raise ValueError("run artifact refers to a foreign specification")
             if artifact.run_id != spec.run_id:
                 raise ValueError("run artifact run_id differs from its specification")
+            if set(artifact.metrics) != set(spec.expected_metrics):
+                raise ValueError(
+                    "run artifact metrics differ from its specification"
+                )
+            artifact.verify_output_artifact()
+            assert artifact.output_artifact_path is not None
+            derived, _ = _derive_experiment_evidence(
+                spec,
+                artifact.output_artifact_path,
+                artifact.output_artifact_sha256,
+            )
+            if dict(derived) != dict(artifact.metrics):
+                raise ValueError("run artifact metrics differ from raw evidence")
+        if len(
+            {artifact.output_artifact_path for artifact in artifacts}
+        ) != len(artifacts):
+            raise ValueError("experiment evidence artifact paths must be unique")
         evaluator_bindings = {
             (artifact.evaluator_id, artifact.evaluator_sha256)
             for artifact in artifacts
@@ -641,8 +925,16 @@ class ExperimentLedger:
     def save_atomic(self, path: Union[str, Path]) -> Path:
         """Durably replace a checkpoint without exposing a partial JSON file."""
 
+        self._verify_all_artifacts()
         destination = Path(path)
+        if destination.is_symlink():
+            raise ValueError("experiment checkpoint cannot be a symbolic link")
         destination.parent.mkdir(parents=True, exist_ok=True)
+        current = destination.parent.absolute()
+        while current != current.parent:
+            if current.is_symlink():
+                raise ValueError("experiment checkpoint cannot traverse a symbolic link")
+            current = current.parent
         descriptor, temporary_name = tempfile.mkstemp(
             prefix=f".{destination.name}.",
             suffix=".tmp",
@@ -665,6 +957,7 @@ class ExperimentLedger:
         """Return one serializable row per measured metric, after completeness."""
 
         self.require_complete()
+        self._verify_all_artifacts()
         by_spec = {spec.spec_sha256: spec for spec in self.specifications}
         rows = []
         for artifact in self.artifacts:
@@ -680,6 +973,7 @@ class ExperimentLedger:
                         "evaluator_sha256": artifact.evaluator_sha256,
                         "experiment": spec.experiment,
                         "metric": metric,
+                        "output_artifact_path": artifact.output_artifact_path,
                         "output_artifact_sha256": artifact.output_artifact_sha256,
                         "record_sha256": artifact.record_sha256,
                         "run_id": spec.run_id,
@@ -692,6 +986,19 @@ class ExperimentLedger:
                     }
                 )
         return tuple(rows)
+
+    def _verify_all_artifacts(self) -> None:
+        by_hash = {spec.spec_sha256: spec for spec in self.specifications}
+        for artifact in self.artifacts:
+            artifact.verify_output_artifact()
+            assert artifact.output_artifact_path is not None
+            derived, _ = _derive_experiment_evidence(
+                by_hash[artifact.spec_sha256],
+                artifact.output_artifact_path,
+                artifact.output_artifact_sha256,
+            )
+            if dict(derived) != dict(artifact.metrics):
+                raise ValueError("run artifact metrics differ from raw evidence")
 
 
 def _resume_or_create(
@@ -752,17 +1059,34 @@ def execute_ledger(
         result = evaluator(spec)
         if not isinstance(result, EvaluationResult):
             raise TypeError("evaluator must return EvaluationResult")
+        if set(result.metrics) != set(spec.expected_metrics):
+            raise ValueError(
+                f"evaluator metrics differ from specification {spec.run_id}"
+            )
+        assert result.artifact_path is not None
+        derived, evidence = _derive_experiment_evidence(
+            spec,
+            result.artifact_path,
+            result.artifact_sha256,
+        )
+        if dict(derived) != dict(result.metrics):
+            raise ValueError("evaluator metrics differ from raw experiment evidence")
+        object.__setattr__(
+            result, "artifact_payload", _freeze_json(evidence, "artifact_payload")
+        )
         artifact = RunArtifact(
             run_id=spec.run_id,
             spec_sha256=spec.spec_sha256,
             evaluator_id=identity,
             evaluator_sha256=identity_sha256,
             metrics=result.metrics,
+            output_artifact_path=str(result.artifact_path),
             output_artifact_sha256=result.artifact_sha256,
         )
         current = current.with_artifact(artifact)
         if checkpoint_path is not None:
             current.save_atomic(checkpoint_path)
+    current._verify_all_artifacts()
     return current
 
 
@@ -963,10 +1287,70 @@ def build_rq4_ledger(
     *,
     asset_sha256: Mapping[str, str],
     backend_budget: Mapping[str, object],
+    dataset_id: Optional[str] = None,
+    seed: Optional[int] = None,
 ) -> ExperimentLedger:
-    """Build the exact five paper.json grids with one changed parameter per point."""
+    """Build one dataset/seed's exact five single-factor RQ4 grids.
+
+    ``configs/paper.json`` supplies the manuscript-default E3-Trace/2026
+    coordinates.  Explicit overrides make every dataset and seed enumerated by
+    the paper-suite plan executable through the same measured protocol.  The
+    selected coordinates are embedded in both the configuration and each run
+    identifier, preventing checkpoints from being reused across datasets or
+    seeds.
+    """
 
     baseline = _paper_payload(paper_config)
+    evaluation = _nested_mapping(baseline, "evaluation", "evaluation object")
+    configured_dataset = _require_text(
+        "evaluation.sensitivity_dataset", evaluation.get("sensitivity_dataset")
+    )
+    configured_datasets = evaluation.get("sensitivity_datasets")
+    if not isinstance(configured_datasets, (list, tuple)) or tuple(
+        _require_text("evaluation.sensitivity_datasets value", value)
+        for value in configured_datasets
+    ) != RQ4_DATASETS:
+        raise ValueError(
+            "evaluation.sensitivity_datasets must list the eight paper release views"
+        )
+    if configured_dataset != RQ4_DEFAULT_DATASET:
+        raise ValueError(
+            f"evaluation.sensitivity_dataset must be {RQ4_DEFAULT_DATASET}"
+        )
+    selected_dataset = _require_text(
+        "dataset_id", configured_dataset if dataset_id is None else dataset_id
+    )
+    if selected_dataset not in RQ4_DATASETS:
+        raise ValueError(
+            "dataset_id must be one of the paper RQ4 datasets: "
+            + ", ".join(RQ4_DATASETS)
+        )
+
+    configured_seed = _require_seed(baseline.get("seed"))
+    selected_seed = _require_seed(configured_seed if seed is None else seed)
+    configured_seeds = evaluation.get("seeds")
+    if not isinstance(configured_seeds, (list, tuple)) or any(
+        isinstance(value, bool) or not isinstance(value, int)
+        for value in configured_seeds
+    ):
+        raise ValueError("evaluation.seeds must be an integer array")
+    if selected_seed not in configured_seeds:
+        raise ValueError("seed must be listed in evaluation.seeds")
+
+    # Bind the requested run coordinates into the evaluator configuration.
+    # Every stochastic component with a declared paper seed receives the same
+    # replicate seed; the sensitivity comparison then changes only its target
+    # hyperparameter relative to this dataset/seed-specific baseline.
+    baseline["seed"] = selected_seed
+    for section_name in ("partition", "embedding", "gnn_training", "lora"):
+        section = baseline.get(section_name)
+        if not isinstance(section, dict) or "seed" not in section:
+            raise ValueError(f"paper configuration requires {section_name}.seed")
+        section["seed"] = selected_seed
+    evaluation = baseline.get("evaluation")
+    assert isinstance(evaluation, dict)
+    evaluation["sensitivity_dataset"] = selected_dataset
+
     partition = _nested_mapping(baseline, "partition", "partition object")
     matching = _nested_mapping(baseline, "matching", "matching object")
     reasoning = _nested_mapping(baseline, "reasoning", "reasoning object")
@@ -977,10 +1361,6 @@ def build_rq4_ledger(
             "paper evaluation.sweeps must contain exactly gamma, lambda, "
             "threshold, max_depth, and top_k"
         )
-    dataset_id = _require_text(
-        "evaluation.sensitivity_dataset", evaluation.get("sensitivity_dataset")
-    )
-    seed = _require_seed(baseline.get("seed"))
     baseline_values = {
         "gamma": partition.get("gamma"),
         "lambda": matching.get("selection_weight_lambda"),
@@ -1017,10 +1397,13 @@ def build_rq4_ledger(
             specs.append(
                 RunSpec(
                     experiment="rq4",
-                    run_id=f"rq4::{parameter}::{index:02d}",
+                    run_id=(
+                        f"rq4::{selected_dataset}::{selected_seed}::"
+                        f"{parameter}::{index:02d}"
+                    ),
                     variant_id=variant_id,
-                    dataset_id=dataset_id,
-                    seed=seed,
+                    dataset_id=selected_dataset,
+                    seed=selected_seed,
                     asset_sha256=asset_sha256,
                     backend_budget=backend_budget,
                     configuration=configuration,
@@ -1069,6 +1452,8 @@ def run_rq4(
     backend_budget: Mapping[str, object],
     evaluator_id: str,
     evaluator_sha256: str,
+    dataset_id: Optional[str] = None,
+    seed: Optional[int] = None,
     checkpoint_path: Optional[Union[str, Path]] = None,
     max_runs: Optional[int] = None,
 ) -> ExperimentLedger:
@@ -1076,6 +1461,8 @@ def run_rq4(
         paper_config,
         asset_sha256=asset_sha256,
         backend_budget=backend_budget,
+        dataset_id=dataset_id,
+        seed=seed,
     )
     ledger = _resume_or_create(expected, checkpoint_path)
     return execute_ledger(
@@ -1094,6 +1481,11 @@ __all__ = [
     "ExperimentLedger",
     "RunArtifact",
     "RunSpec",
+    "RQ4_DATASETS",
+    "RQ4_DEFAULT_DATASET",
+    "RQ3_METRICS",
+    "RQ4_MATCHING_METRICS",
+    "RQ4_REASONING_METRICS",
     "SubprocessExperimentEvaluator",
     "build_rq3_ledger",
     "build_rq4_ledger",

@@ -12,7 +12,13 @@ from typing import Optional
 
 import pytest
 
+import attackweaver.reproduction_workflow as workflow_module
 from attackweaver.cli import build_parser, main
+from attackweaver.environment_snapshot import (
+    EnvironmentSnapshotError,
+    capture_environment_snapshot,
+)
+from attackweaver.paper_suite import build_paper_suite_plan
 from attackweaver.reproduction_workflow import (
     ArtifactSpec,
     GateSpec,
@@ -26,6 +32,7 @@ from attackweaver.reproduction_workflow import (
     WorkflowSpecError,
     WorkflowStep,
     bind_workflow_file,
+    build_repository_source_tree_binding,
     load_workflow_spec,
 )
 
@@ -59,6 +66,9 @@ def _build_fixture(
     repository = tmp_path / "repository"
     workspace = tmp_path / "workspace"
     repository.mkdir(parents=True)
+    _write(repository / "attackweaver" / "fixture_runtime.py", "VALUE = 1\n")
+    _write(repository / "scripts" / "fixture_step.py", "VALUE = 1\n")
+    _write(repository / "pyproject.toml", "[project]\nname = 'fixture'\n")
     seed = repository / "seed.txt"
     _write(seed, "source-bound-input")
 
@@ -121,9 +131,15 @@ def _build_fixture(
         )
         previous_id = step_id
         previous_output = output
-    return repository, workspace, WorkflowSpec(
-        workflow_id="test-complete-paper",
-        steps=tuple(steps),
+    return (
+        repository,
+        workspace,
+        WorkflowSpec(
+            workflow_id="test-complete-paper",
+            steps=tuple(steps),
+            source_tree=build_repository_source_tree_binding(repository),
+            environment=capture_environment_snapshot(),
+        ),
     )
 
 
@@ -178,14 +194,17 @@ def test_execute_all_stages_shell_free_and_resume_skips_completed(
     monkeypatch.setattr(subprocess, "run", recording_run)
     state = runner.run()
     assert state["status"] == "completed"
+    assert spec.environment is not None
+    assert (
+        state["environment_snapshot_sha256"]
+        == spec.environment.snapshot_sha256
+    )
     assert len(calls) == len(WORKFLOW_STAGES)
     assert all(
-        state["steps"][step.step_id]["status"] == "completed"
-        for step in spec.steps
+        state["steps"][step.step_id]["status"] == "completed" for step in spec.steps
     )
     assert all(
-        state["steps"][step.step_id]["outputs"][0]["sha256"]
-        == _sha(step.step_id)
+        state["steps"][step.step_id]["outputs"][0]["sha256"] == _sha(step.step_id)
         for step in spec.steps
     )
     revision = state["revision"]
@@ -215,7 +234,12 @@ def test_failure_is_atomic_and_resume_continues_at_failed_step(tmp_path: Path) -
         train,
         command=("{python}", "-c", fail_once, marker, output, train.step_id),
     )
-    failing_spec = WorkflowSpec(spec.workflow_id, tuple(changed_steps))
+    failing_spec = WorkflowSpec(
+        spec.workflow_id,
+        tuple(changed_steps),
+        source_tree=spec.source_tree,
+        environment=spec.environment,
+    )
     runner = ReproductionWorkflowRunner(
         failing_spec,
         repository_root=repository,
@@ -337,7 +361,18 @@ def test_binder_measures_workspace_slots_and_verifies_repository_inputs(
     )
     assert binding.workspace_artifacts_bound == 3
     assert binding.repository_artifacts_verified == 1
+    assert binding.repository_source_files_bound == 3
     bound = load_workflow_spec(output_path)
+    assert bound.source_tree is not None
+    assert binding.repository_source_tree_sha256 == bound.source_tree.source_tree_sha256
+    assert bound.environment is not None
+    assert (
+        binding.environment_snapshot_sha256
+        == bound.environment.snapshot_sha256
+    )
+    assert binding.installed_distributions_bound == len(
+        bound.environment.distributions
+    )
     bound_query = bound.steps[query_index]
     expected = tuple(_sha(f"independent-review-{index}") for index in range(3))
     assert tuple(item.sha256 for item in bound_query.gates[0].artifacts) == expected
@@ -363,35 +398,175 @@ def test_binder_measures_workspace_slots_and_verifies_repository_inputs(
         )
 
 
+@pytest.mark.parametrize(
+    "relative",
+    (
+        "attackweaver/fixture_runtime.py",
+        "attackweaver/injected_runtime.py",
+        "scripts/fixture_step.py",
+        "pyproject.toml",
+    ),
+)
+def test_bound_workflow_rejects_tampered_execution_source_before_run(
+    tmp_path: Path,
+    relative: str,
+) -> None:
+    repository, workspace, spec = _build_fixture(tmp_path)
+    template = WorkflowSpec(spec.workflow_id, spec.steps)
+    template_path = tmp_path / "workflow.template.json"
+    output_path = workspace / "workflow.bound.json"
+    _write_spec(template_path, template)
+    bind_workflow_file(
+        template_path,
+        repository_root=repository,
+        workspace_root=workspace,
+        output_path=output_path,
+    )
+    bound = load_workflow_spec(output_path)
+    assert bound.source_tree is not None
+    _write(repository / relative, "tampered execution source\n")
+    runner = ReproductionWorkflowRunner(
+        bound,
+        repository_root=repository,
+        workspace_root=workspace,
+    )
+    with pytest.raises(WorkflowIntegrityError, match="source tree changed"):
+        runner.run()
+
+
+def test_resume_revalidates_bound_repository_source_tree(tmp_path: Path) -> None:
+    repository, workspace, spec = _build_fixture(tmp_path)
+    template_path = tmp_path / "workflow.template.json"
+    output_path = workspace / "workflow.bound.json"
+    _write_spec(template_path, WorkflowSpec(spec.workflow_id, spec.steps))
+    bind_workflow_file(
+        template_path,
+        repository_root=repository,
+        workspace_root=workspace,
+        output_path=output_path,
+    )
+    bound = load_workflow_spec(output_path)
+    runner = ReproductionWorkflowRunner(
+        bound,
+        repository_root=repository,
+        workspace_root=workspace,
+    )
+    runner.run()
+    _write(repository / "attackweaver" / "fixture_runtime.py", "VALUE = 2\n")
+    with pytest.raises(WorkflowIntegrityError, match="source tree changed"):
+        runner.run(resume=True)
+
+
+def test_execution_rejects_an_unbound_source_tree(tmp_path: Path) -> None:
+    repository, workspace, spec = _build_fixture(tmp_path)
+    unbound = WorkflowSpec(spec.workflow_id, spec.steps)
+    runner = ReproductionWorkflowRunner(
+        unbound,
+        repository_root=repository,
+        workspace_root=workspace,
+    )
+    with pytest.raises(
+        WorkflowIntegrityError, match="no repository source-tree binding"
+    ):
+        runner.run()
+
+
+def test_execution_rejects_an_unbound_or_changed_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository, workspace, spec = _build_fixture(tmp_path)
+    without_environment = WorkflowSpec(
+        spec.workflow_id,
+        spec.steps,
+        source_tree=spec.source_tree,
+    )
+    runner = ReproductionWorkflowRunner(
+        without_environment,
+        repository_root=repository,
+        workspace_root=workspace,
+    )
+    with pytest.raises(
+        WorkflowIntegrityError, match="no execution-environment binding"
+    ):
+        runner.run()
+
+    changed_runner = ReproductionWorkflowRunner(
+        spec,
+        repository_root=repository,
+        workspace_root=workspace,
+    )
+
+    def reject_changed_environment(_):
+        raise EnvironmentSnapshotError(
+            "execution environment changed after workflow binding"
+        )
+
+    monkeypatch.setattr(
+        workflow_module,
+        "verify_environment_snapshot",
+        reject_changed_environment,
+    )
+    with pytest.raises(WorkflowIntegrityError, match="environment changed"):
+        changed_runner.run()
+
+
+def test_artifact_verification_rejects_an_internal_symlink(tmp_path: Path) -> None:
+    repository, workspace, spec = _build_fixture(tmp_path)
+    target = workspace / "real-review.json"
+    _write(target, '{"reviewed":true}\n')
+    linked = workspace / "linked-review.json"
+    linked.symlink_to(target.name)
+    runner = ReproductionWorkflowRunner(
+        spec,
+        repository_root=repository,
+        workspace_root=workspace,
+    )
+    artifact = ArtifactSpec(
+        scope="workspace",
+        path=linked.name,
+        kind="file",
+        sha256=_sha('{"reviewed":true}\n'),
+    )
+
+    with pytest.raises(WorkflowIntegrityError, match="symbolic links"):
+        runner._measure_artifact(artifact)
+
+
 def test_bind_cli_and_default_reproduce_spec_path(tmp_path: Path, capsys) -> None:
     repository, workspace, spec = _build_fixture(tmp_path)
     template_path = tmp_path / "workflow.template.json"
     _write_spec(template_path, spec)
-    assert main(
-        [
-            "bind-reproduction-workflow",
-            "--template",
-            str(template_path),
-            "--repository-root",
-            str(repository),
-            "--workspace-root",
-            str(workspace),
-        ]
-    ) == 0
+    assert (
+        main(
+            [
+                "bind-reproduction-workflow",
+                "--template",
+                str(template_path),
+                "--repository-root",
+                str(repository),
+                "--workspace-root",
+                str(workspace),
+            ]
+        )
+        == 0
+    )
     report = json.loads(capsys.readouterr().out)
     bound_path = workspace / "reproduction-workflow.bound.json"
     assert report["output"] == str(bound_path)
     assert report["spec_sha256"] == load_workflow_spec(bound_path).spec_sha256
-    assert main(
-        [
-            "reproduce-paper",
-            "--repository-root",
-            str(repository),
-            "--workspace-root",
-            str(workspace),
-            "--plan",
-        ]
-    ) == 0
+    assert (
+        main(
+            [
+                "reproduce-paper",
+                "--repository-root",
+                str(repository),
+                "--workspace-root",
+                str(workspace),
+                "--plan",
+            ]
+        )
+        == 0
+    )
     assert json.loads(capsys.readouterr().out)["spec_sha256"] == report["spec_sha256"]
 
 
@@ -454,11 +629,22 @@ def test_spec_rejects_incomplete_dag_unbound_inputs_and_shells(
 
     changed = list(spec.steps)
     changed[1] = replace(changed[1], needs=(spec.steps[0].step_id,))
-    changed[0] = replace(changed[0], outputs=(_artifact("artifacts/tree",),))
+    changed[0] = replace(
+        changed[0],
+        outputs=(
+            _artifact(
+                "artifacts/tree",
+            ),
+        ),
+    )
     changed[1] = replace(
         changed[1],
         inputs=(_artifact("artifacts/tree"),),
-        outputs=(_artifact("artifacts/tree/child",),),
+        outputs=(
+            _artifact(
+                "artifacts/tree/child",
+            ),
+        ),
     )
     with pytest.raises(WorkflowSpecError, match="cannot be nested"):
         WorkflowSpec(spec.workflow_id, tuple(changed))
@@ -468,56 +654,61 @@ def test_cli_plan_execute_and_resume(tmp_path: Path, capsys) -> None:
     repository, workspace, spec = _build_fixture(tmp_path)
     spec_path = tmp_path / "workflow.json"
     _write_spec(spec_path, spec)
-    assert main(
-        [
-            "reproduce-paper",
-            "--spec",
-            str(spec_path),
-            "--repository-root",
-            str(repository),
-            "--workspace-root",
-            str(workspace),
-            "--plan",
-        ]
-    ) == 0
+    assert (
+        main(
+            [
+                "reproduce-paper",
+                "--spec",
+                str(spec_path),
+                "--repository-root",
+                str(repository),
+                "--workspace-root",
+                str(workspace),
+                "--plan",
+            ]
+        )
+        == 0
+    )
     assert json.loads(capsys.readouterr().out)["spec_sha256"] == spec.spec_sha256
-    assert main(
-        [
-            "reproduce-paper",
-            "--spec",
-            str(spec_path),
-            "--repository-root",
-            str(repository),
-            "--workspace-root",
-            str(workspace),
-        ]
-    ) == 0
+    assert (
+        main(
+            [
+                "reproduce-paper",
+                "--spec",
+                str(spec_path),
+                "--repository-root",
+                str(repository),
+                "--workspace-root",
+                str(workspace),
+            ]
+        )
+        == 0
+    )
     assert json.loads(capsys.readouterr().out)["status"] == "completed"
-    assert main(
-        [
-            "reproduce-paper",
-            "--spec",
-            str(spec_path),
-            "--repository-root",
-            str(repository),
-            "--workspace-root",
-            str(workspace),
-            "--resume",
-        ]
-    ) == 0
+    assert (
+        main(
+            [
+                "reproduce-paper",
+                "--spec",
+                str(spec_path),
+                "--repository-root",
+                str(repository),
+                "--workspace-root",
+                str(workspace),
+                "--resume",
+            ]
+        )
+        == 0
+    )
     assert json.loads(capsys.readouterr().out)["status"] == "completed"
 
 
 def test_checked_in_schema_and_sample_workflow_are_valid() -> None:
     schema = json.loads(
-        (ROOT / "schemas/reproduction_workflow.schema.json").read_text(
-            encoding="utf-8"
-        )
+        (ROOT / "schemas/reproduction_workflow.schema.json").read_text(encoding="utf-8")
     )
     assert schema["$schema"].endswith("2020-12/schema")
-    sample = load_workflow_spec(
-        ROOT / "configs/reproduction_workflow.template.json"
-    )
+    sample = load_workflow_spec(ROOT / "configs/reproduction_workflow.template.json")
     assert sample.format_version == WORKFLOW_SPEC_VERSION
     assert tuple(dict.fromkeys(step.stage for step in sample.steps)) == WORKFLOW_STAGES
     counts = {
@@ -527,13 +718,41 @@ def test_checked_in_schema_and_sample_workflow_are_valid() -> None:
     assert counts["acquire"] == 3
     assert counts["ingest"] == 8
     assert counts["graph"] == 8
-    transe = next(step for step in sample.steps if step.step_id == "train-transe")
-    assert transe.command.count("--graph") == 8
-    lora = next(step for step in sample.steps if step.step_id == "train-qwen-lora")
+    trainer = next(
+        step
+        for step in sample.steps
+        if step.step_id == "train-five-seed-model-bundle"
+    )
+    assert trainer.command.count("--graph") == 8
+    assert trainer.command.count("--baseline-config") == 5
+    assert "train-paper-seed-bundle" in trainer.command
+    assert "--output-root" in trainer.command
+    assert "{workspace_root}/models/seeds" in trainer.command
+    assert "--device" in trainer.command
+    assert trainer.command[trainer.command.index("--device") + 1] == "cuda"
+    assert "verify-complete-query-bundle" in trainer.needs
+    assert "--query-bundle-manifest" in trainer.command
+    assert "--query-bundle-verification" in trainer.command
+    assert "--query-artifact-root" in trainer.command
+    lora = trainer
     assert (
         "{workspace_root}/corpus-v2/attackweaver_instruction_corpus_v2.jsonl"
         in lora.command
     )
+    protocol = next(
+        step for step in sample.steps if step.step_id == "materialize-runtime-protocol"
+    )
+    assert protocol.stage == "corpus-v2"
+    assert "materialize-paper-corpus-v2" in protocol.needs
+    assert "--review-annotations" in protocol.command
+    assert "--runtime-observations" in protocol.command
+    assert "--corpus-provenance" in protocol.command
+    protocol_output = protocol.command[protocol.command.index("--output") + 1]
+    assert lora.command[lora.command.index("--runtime-protocol") + 1] == protocol_output
+    assert lora.command[lora.command.index("--corpus-provenance") + 1] == (
+        "{workspace_root}/corpus-v2/corpus_v2_provenance.jsonl"
+    )
+    assert protocol.step_id in lora.needs
     query = next(
         step for step in sample.steps if step.step_id == "verify-complete-query-bundle"
     )
@@ -567,9 +786,7 @@ def test_checked_in_template_binds_every_external_workspace_slot(
     workspace = tmp_path / "paper-workspace"
     external = {}
     declared_outputs = {
-        artifact.logical_key
-        for step in template.steps
-        for artifact in step.outputs
+        artifact.logical_key for step in template.steps for artifact in step.outputs
     }
     for step in template.steps:
         artifacts = list(step.inputs)
@@ -584,8 +801,10 @@ def test_checked_in_template_binds_every_external_workspace_slot(
                 external[artifact.logical_key] = artifact
     for (_, relative), artifact in sorted(external.items()):
         path = workspace / relative
-        assert artifact.kind == "file"
-        _write(path, f"real caller input for {relative}")
+        if artifact.kind == "directory":
+            path.mkdir(parents=True, exist_ok=True)
+        else:
+            _write(path, f"real caller input for {relative}")
     output = workspace / "reproduction-workflow.bound.json"
     binding = bind_workflow_file(
         template_path,
@@ -593,20 +812,76 @@ def test_checked_in_template_binds_every_external_workspace_slot(
         workspace_root=workspace,
         output_path=output,
     )
-    assert binding.workspace_artifacts_bound == len(external) == 26
+    assert binding.workspace_artifacts_bound == len(external) == 29
     bound = load_workflow_spec(output)
     assert bound.spec_sha256 == binding.workflow.spec_sha256
+    runner = ReproductionWorkflowRunner(
+        template,
+        repository_root=ROOT,
+        workspace_root=workspace,
+    )
     assert all(
-        digest == hashlib.sha256(
-            (workspace / logical.split(":", 1)[1]).read_bytes()
-        ).hexdigest()
+        digest
+        == runner._measure_artifact(
+            external[("workspace", logical.split(":", 1)[1])],
+            enforce_expected=False,
+        ).sha256
         for logical, digest in binding.workspace_bindings.items()
     )
 
 
-def test_five_seed_aggregate_and_export_are_hash_bound(tmp_path: Path) -> None:
+def test_complete_workflow_rejects_external_or_unbound_runtime_protocol() -> None:
+    template = load_workflow_spec(
+        ROOT / "configs/reproduction_workflow.template.json"
+    )
+    steps = list(template.steps)
+    trainer_index = next(
+        index
+        for index, step in enumerate(steps)
+        if step.step_id == "train-five-seed-model-bundle"
+    )
+    trainer = steps[trainer_index]
+
+    command = list(trainer.command)
+    provenance_index = command.index("--corpus-provenance")
+    del command[provenance_index : provenance_index + 2]
+    steps[trainer_index] = replace(trainer, command=tuple(command))
+    with pytest.raises(WorkflowSpecError, match="--corpus-provenance"):
+        WorkflowSpec(template.workflow_id, tuple(steps))
+
+    steps = list(template.steps)
+    trainer = steps[trainer_index]
+    command = list(trainer.command)
+    runtime_index = command.index("--runtime-protocol") + 1
+    command[runtime_index] = (
+        "{workspace_root}/workflow-inputs/corpus/caller-runtime-protocol.jsonl"
+    )
+    steps[trainer_index] = replace(trainer, command=tuple(command))
+    with pytest.raises(WorkflowSpecError, match="consume the materialized"):
+        WorkflowSpec(template.workflow_id, tuple(steps))
+
+    steps = list(template.steps)
+    trainer = steps[trainer_index]
+    command = list(trainer.command)
+    command[command.index("--device") + 1] = "cpu"
+    steps[trainer_index] = replace(trainer, command=tuple(command))
+    with pytest.raises(WorkflowSpecError, match="CUDA training explicitly"):
+        WorkflowSpec(template.workflow_id, tuple(steps))
+
+    steps = list(template.steps)
+    trainer = steps[trainer_index]
+    command = list(trainer.command)
+    graph_index = command.index("--graph")
+    del command[graph_index : graph_index + 2]
+    steps[trainer_index] = replace(trainer, command=tuple(command))
+    with pytest.raises(WorkflowSpecError, match="eight canonical graphs"):
+        WorkflowSpec(template.workflow_id, tuple(steps))
+
+
+
+def test_five_seed_aggregate_requires_the_fixed_paper_seeds(tmp_path: Path) -> None:
     records = []
-    for seed, value in zip((2025, 2026, 2027, 2028, 2029), (1, 2, 3, 4, 5)):
+    for seed, value in zip((2026, 2027, 2028, 2029, 2030), (1, 2, 3, 4, 5)):
         records.append(
             {
                 "condition": "paper",
@@ -644,8 +919,71 @@ def test_five_seed_aggregate_and_export_are_hash_bound(tmp_path: Path) -> None:
     aggregate = json.loads(aggregate_path.read_text(encoding="utf-8"))
     assert aggregate["aggregate_count"] == 1
     assert aggregate["aggregates"][0]["mean"] == 3
-    assert aggregate["aggregates"][0]["sample_std"] == pytest.approx(2.5 ** 0.5)
+    assert aggregate["aggregates"][0]["sample_std"] == pytest.approx(2.5**0.5)
 
+    records[0]["seed"] = 2025
+    records_path.write_text(json.dumps(records), encoding="utf-8")
+    rejected = subprocess.run(
+        [
+            sys.executable,
+            str(script),
+            "aggregate",
+            "--records",
+            str(records_path),
+            "--output",
+            str(tmp_path / "rejected.json"),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        shell=False,
+    )
+    assert rejected.returncode == 2
+    assert "seeds 2026-2030" in rejected.stderr
+
+
+def test_bundle_rejects_an_unverified_placeholder_ledger(tmp_path: Path) -> None:
+    plan = build_paper_suite_plan(ROOT)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan.to_dict()), encoding="utf-8")
+    records = []
+    for seed, value in zip((2026, 2027, 2028, 2029, 2030), (1, 2, 3, 4, 5)):
+        records.append(
+            {
+                "condition": "paper",
+                "method": "AttackWeaver",
+                "metric": "graph.f1",
+                "plan_sha256": plan.plan_sha256,
+                "rq": "RQ1",
+                "scenario_id": "scenario-1",
+                "seed": seed,
+                "table": "tab:method-comparison",
+                "unit_id": "scenario-1",
+                "value": value,
+            }
+        )
+    records_path = tmp_path / "records.json"
+    records_path.write_text(json.dumps(records), encoding="utf-8")
+    aggregate_path = tmp_path / "aggregate.json"
+    script = ROOT / "scripts/aggregate_paper_suite.py"
+    assert (
+        subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                "aggregate",
+                "--records",
+                str(records_path),
+                "--output",
+                str(aggregate_path),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            shell=False,
+        ).returncode
+        == 0
+    )
     ledger = tmp_path / "ledger.json"
     ledger.write_text('{"measured":true}\n', encoding="utf-8")
     bundle = tmp_path / "bundle"
@@ -660,6 +998,10 @@ def test_five_seed_aggregate_and_export_are_hash_bound(tmp_path: Path) -> None:
             str(ledger),
             "--records",
             str(records_path),
+            "--plan",
+            str(plan_path),
+            "--repository-root",
+            str(ROOT),
             "--output-dir",
             str(bundle),
         ],
@@ -668,14 +1010,9 @@ def test_five_seed_aggregate_and_export_are_hash_bound(tmp_path: Path) -> None:
         text=True,
         shell=False,
     )
-    assert completed.returncode == 0, completed.stderr
-    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["format_version"] == "attackweaver.paper-reproduction-bundle.v1"
-    assert {row["path"] for row in manifest["artifacts"]} == {
-        "paper-suite-aggregate.json",
-        "paper-suite-ledger.json",
-        "paper-suite-long.json",
-    }
+    assert completed.returncode == 2
+    assert "paper-suite ledger keys" in completed.stderr
+    assert not bundle.exists()
 
 
 def test_workflow_module_is_python_39_compatible() -> None:

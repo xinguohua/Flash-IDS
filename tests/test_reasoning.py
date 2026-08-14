@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from dataclasses import FrozenInstanceError
@@ -10,6 +11,7 @@ import pytest
 from attackweaver.backends import DeterministicScoreBackend, OpenAICompatibleBackend
 from attackweaver.config import ReasoningConfig
 from attackweaver.prompts import build_selection_messages
+from attackweaver.query import canonical_json_sha256
 from attackweaver.reasoning import (
     AnchorEntity,
     CoverageDecision,
@@ -17,6 +19,11 @@ from attackweaver.reasoning import (
     ObservedTriple,
     PathExtensionCandidate,
     ReasoningPath,
+)
+from attackweaver.usage_tracing import (
+    PROVIDER_SEED_SEMANTICS,
+    UsageTraceRecord,
+    aggregate_usage_trace_records,
 )
 
 
@@ -294,11 +301,11 @@ def test_openai_backend_requires_explicit_model_and_credentials(monkeypatch):
     monkeypatch.delenv("ATTACKWEAVER_LLM_MODEL", raising=False)
     monkeypatch.delenv("ATTACKWEAVER_LLM_API_KEY", raising=False)
     with pytest.raises(ValueError, match="explicit model"):
-        OpenAICompatibleBackend()
+        OpenAICompatibleBackend(seed=7)
 
     monkeypatch.setenv("ATTACKWEAVER_LLM_MODEL", "qwen-adapter")
     with pytest.raises(ValueError, match="ATTACKWEAVER_LLM_API_KEY"):
-        OpenAICompatibleBackend()
+        OpenAICompatibleBackend(seed=7)
 
 
 def test_openai_backend_uses_fixed_decoding_and_strict_json(monkeypatch):
@@ -308,6 +315,10 @@ def test_openai_backend_uses_fixed_decoding_and_strict_json(monkeypatch):
         def create(self, **kwargs):
             calls.append(kwargs)
             return SimpleNamespace(
+                id="response-fixed",
+                model="explicit-model-2026-01-01",
+                created=1_800_000_000,
+                system_fingerprint="fp_test",
                 choices=[
                     SimpleNamespace(
                         message=SimpleNamespace(content='{"selected_edge_ids": ["e1"]}')
@@ -323,7 +334,7 @@ def test_openai_backend_uses_fixed_decoding_and_strict_json(monkeypatch):
 
     monkeypatch.setenv("ATTACKWEAVER_LLM_API_KEY", "test-only")
     monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=FakeOpenAI))
-    backend = OpenAICompatibleBackend(model="explicit-model")
+    backend = OpenAICompatibleBackend(model="explicit-model", seed=23)
     triple = edge("e1", "a", "r", "b", 1.0)
     path = ReasoningPath("a")
     traversal = GroundedReasoner((triple,)).discover_candidates(path)[0]
@@ -334,9 +345,97 @@ def test_openai_backend_uses_fixed_decoding_and_strict_json(monkeypatch):
     assert calls[0]["temperature"] == 0
     assert calls[0]["top_p"] == 1
     assert calls[0]["max_tokens"] == 1024
+    assert calls[0]["seed"] == 23
     assert backend.usage.calls == 1
     assert backend.usage.prompt_tokens == 12
     assert backend.usage.completion_tokens == 3
+
+
+def test_openai_backend_records_only_non_sensitive_usage_source(tmp_path, monkeypatch):
+    calls = []
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(
+                id="response-123",
+                model="explicit-model-2026-02-02",
+                created=1_800_000_123,
+                system_fingerprint="fp_provider_test",
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(
+                            content='{"selected_edge_ids":["e1"]}'
+                        )
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=12, completion_tokens=3),
+            )
+
+    class FakeOpenAI:
+        def __init__(self, **kwargs):
+            del kwargs
+            self.chat = SimpleNamespace(completions=FakeCompletions())
+
+    monkeypatch.setenv("ATTACKWEAVER_LLM_API_KEY", "never-write-this-key")
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=FakeOpenAI))
+    backend = OpenAICompatibleBackend(
+        model="explicit-model", seed=31, usage_trace_dir=tmp_path / "usage"
+    )
+    triple = edge("e1", "a", "r", "b", 1.0)
+    path = ReasoningPath("a")
+    traversal = GroundedReasoner((triple,)).discover_candidates(path)[0]
+    candidate = PathExtensionCandidate(path, traversal)
+
+    assert backend.select_candidates("private report", (path,), (candidate,), 7) == [
+        "e1"
+    ]
+    record = backend.usage_trace_records[0]
+    payload = json.loads(record.path.read_text(encoding="utf-8"))
+    assert payload["usage"] == {"completion_tokens": 3, "prompt_tokens": 12}
+    assert payload["response_id"] == "response-123"
+    assert payload["response_model"] == "explicit-model-2026-02-02"
+    assert payload["system_fingerprint"] == "fp_provider_test"
+    assert payload["created"] == 1_800_000_123
+    assert payload["model"] == "explicit-model"
+    assert payload["seed"] == 31
+    assert payload["seed_semantics"] == PROVIDER_SEED_SEMANTICS
+    assert payload["messages_sha256"] == canonical_json_sha256(
+        calls[0]["messages"]
+    )
+    assert payload["request_sha256"] == canonical_json_sha256(calls[0])
+    raw_response = '{"selected_edge_ids":["e1"]}'
+    assert payload["raw_response_content_sha256"] == hashlib.sha256(
+        raw_response.encode("utf-8")
+    ).hexdigest()
+    assert payload["parsed_response_content_sha256"] == canonical_json_sha256(
+        {"selected_edge_ids": ["e1"]}
+    )
+    aggregate = backend.usage_trace_aggregate
+    assert aggregate.calls == 1
+    assert aggregate.provider_calls == 1
+    assert aggregate.prompt_tokens == 12
+    assert aggregate.completion_tokens == 3
+    raw = record.path.read_text(encoding="utf-8")
+    assert "never-write-this-key" not in raw
+    assert "private report" not in raw
+
+    payload["seed"] = 32
+    record.path.write_text(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="changed after it was recorded"):
+        aggregate_usage_trace_records((record,), expected_provider_seed=31)
+    resealed = UsageTraceRecord(
+        call_id=record.call_id,
+        source_kind=record.source_kind,
+        path=record.path,
+        file_sha256=hashlib.sha256(record.path.read_bytes()).hexdigest(),
+    )
+    with pytest.raises(ValueError, match="seed differs from execution seed"):
+        aggregate_usage_trace_records((resealed,), expected_provider_seed=31)
 
 
 def test_reasoning_operating_point_is_default_and_rq4_values_are_executable():

@@ -7,6 +7,13 @@
     "reasoning": "score_conditioned_lora"
   },
   "runtime": {
+    "process_rooted_candidate": {
+      "root_type": "process",
+      "traversal": "undirected",
+      "radius": 2,
+      "edge_policy": "induced",
+      "overlap": "allowed"
+    },
     "word2vec": {
       "seed": 2026,
       "embedding_dim": 32,

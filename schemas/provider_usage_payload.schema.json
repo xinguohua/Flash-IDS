@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/provider_usage_payload.schema.json",
+  "title": "AttackWeaver provider request/response usage provenance",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "call_id",
+    "created",
+    "format_version",
+    "messages_sha256",
+    "model",
+    "parsed_response_content_sha256",
+    "raw_response_content_sha256",
+    "request_sha256",
+    "response_id",
+    "response_model",
+    "seed",
+    "seed_semantics",
+    "system_fingerprint",
+    "usage"
+  ],
+  "properties": {
+    "call_id": {"$ref": "#/$defs/text"},
+    "created": {"type": "integer", "minimum": 0},
+    "format_version": {"const": "attackweaver.provider-usage-payload.v2"},
+    "messages_sha256": {"$ref": "#/$defs/sha256"},
+    "model": {"$ref": "#/$defs/text"},
+    "parsed_response_content_sha256": {"$ref": "#/$defs/sha256"},
+    "raw_response_content_sha256": {"$ref": "#/$defs/sha256"},
+    "request_sha256": {"$ref": "#/$defs/sha256"},
+    "response_id": {"$ref": "#/$defs/text"},
+    "response_model": {"$ref": "#/$defs/text"},
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "seed_semantics": {
+      "const": "provider_best_effort_hint_not_a_determinism_guarantee"
+    },
+    "system_fingerprint": {
+      "oneOf": [
+        {"type": "null"},
+        {"$ref": "#/$defs/text"}
+      ]
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["completion_tokens", "prompt_tokens"],
+      "properties": {
+        "completion_tokens": {"type": "integer", "minimum": 0},
+        "prompt_tokens": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "minLength": 1, "pattern": "^\\S(?:.*\\S)?$"}
+  }
+}

@@ -14,7 +14,7 @@ import subprocess
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
-from time import perf_counter
+from time import monotonic_ns, perf_counter
 from types import MappingProxyType
 from typing import Any, Dict, Iterator, Mapping, Optional, Tuple, Union
 
@@ -440,6 +440,7 @@ class StageResourceBook:
     def __init__(self, policy: Optional[ResourcePolicy] = None) -> None:
         self.policy = policy if policy is not None else ResourcePolicy()
         self._snapshots: Dict[str, ResourceSnapshot] = {}
+        self._intervals: Dict[str, Tuple[int, int]] = {}
         self._active_names = set()
 
     @contextmanager
@@ -450,19 +451,36 @@ class StageResourceBook:
             raise ValueError(f"stage {name!r} has already been measured")
         self._active_names.add(name)
         monitor = ResourceMonitor(self.policy)
+        started_monotonic_ns = monotonic_ns()
+        ended_monotonic_ns: Optional[int] = None
         try:
             with monitor:
                 yield
         finally:
+            ended_monotonic_ns = monotonic_ns()
             self._active_names.remove(name)
             if monitor._snapshot is not None:
                 self._snapshots[name] = monitor.snapshot
+                self._intervals[name] = (
+                    started_monotonic_ns,
+                    ended_monotonic_ns,
+                )
 
     @property
     def snapshots(self) -> Mapping[str, ResourceSnapshot]:
         if self._active_names:
             raise RuntimeError("cannot read stage resources during measurement")
         return MappingProxyType(dict(sorted(self._snapshots.items())))
+
+    @property
+    def monotonic_intervals(self) -> Mapping[str, Tuple[int, int]]:
+        """Actual process-monotonic boundaries aligned with each snapshot."""
+
+        if self._active_names:
+            raise RuntimeError("cannot read stage intervals during measurement")
+        if set(self._intervals) != set(self._snapshots):
+            raise RuntimeError("stage intervals and resource snapshots disagree")
+        return MappingProxyType(dict(sorted(self._intervals.items())))
 
     def aggregate_snapshot(self, elapsed_seconds: float) -> ResourceSnapshot:
         if not self._snapshots:

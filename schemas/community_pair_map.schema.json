@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/community_pair_map.schema.json",
+  "title": "AttackWeaver typed community-to-graph-pair binding",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "artifact_sha256",
+    "binding_mode",
+    "bindings",
+    "dataset_id",
+    "format_version",
+    "graph_build_config",
+    "graph_pair_file_sha256",
+    "ground_truth_sha256",
+    "partition_config",
+    "partition_sha256",
+    "partitioner_id",
+    "parent_provenance_graph_sha256",
+    "perturbation",
+    "provenance_fingerprint",
+    "provenance_graph_sha256",
+    "query_artifact_sha256",
+    "query_fingerprint",
+    "query_graph_sha256",
+    "reviewed_query_graph_sha256",
+    "scenario_id",
+    "simplification",
+    "source_sha256"
+  ],
+  "properties": {
+    "artifact_sha256": {"$ref": "#/$defs/sha256"},
+    "binding_mode": {
+      "enum": ["exact", "signed_benign_camouflage"]
+    },
+    "bindings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "added_edge_ids",
+          "ancestor_graph_sha256",
+          "candidate_root_id",
+          "candidate_source_sha256",
+          "community_fingerprint",
+          "community_graph_sha256",
+          "community_id",
+          "label",
+          "node_ids",
+          "pair_id",
+          "pair_sha256"
+        ],
+        "properties": {
+          "added_edge_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"$ref": "#/$defs/text"}
+          },
+          "ancestor_graph_sha256": {"$ref": "#/$defs/sha256"},
+          "candidate_root_id": {
+            "oneOf": [
+              {"$ref": "#/$defs/text"},
+              {"type": "null"}
+            ]
+          },
+          "candidate_source_sha256": {"$ref": "#/$defs/sha256"},
+          "community_fingerprint": {"$ref": "#/$defs/sha256"},
+          "community_graph_sha256": {"$ref": "#/$defs/sha256"},
+          "community_id": {"type": "integer", "minimum": 0},
+          "label": {"type": "boolean"},
+          "node_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"$ref": "#/$defs/text"}
+          },
+          "pair_id": {"$ref": "#/$defs/text"},
+          "pair_sha256": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    },
+    "dataset_id": {"$ref": "#/$defs/text"},
+    "format_version": {"const": "attackweaver.community-pair-map.v1"},
+    "graph_build_config": {"type": "object"},
+    "graph_pair_file_sha256": {"$ref": "#/$defs/sha256"},
+    "ground_truth_sha256": {"$ref": "#/$defs/sha256"},
+    "partition_config": {"type": "object"},
+    "partition_sha256": {"$ref": "#/$defs/sha256"},
+    "partitioner_id": {"$ref": "#/$defs/text"},
+    "parent_provenance_graph_sha256": {"$ref": "#/$defs/sha256"},
+    "perturbation": {"type": ["object", "null"]},
+    "provenance_fingerprint": {"$ref": "#/$defs/sha256"},
+    "provenance_graph_sha256": {"$ref": "#/$defs/sha256"},
+    "query_artifact_sha256": {"$ref": "#/$defs/sha256"},
+    "query_fingerprint": {"$ref": "#/$defs/sha256"},
+    "query_graph_sha256": {"$ref": "#/$defs/sha256"},
+    "reviewed_query_graph_sha256": {"$ref": "#/$defs/sha256"},
+    "scenario_id": {"$ref": "#/$defs/text"},
+    "simplification": {"type": "object"},
+    "source_sha256": {
+      "type": "object",
+      "minProperties": 5,
+      "required": ["audit_events", "graph_pairs", "ground_truth", "pair_split", "query_artifact"],
+      "additionalProperties": {"$ref": "#/$defs/sha256"}
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "minLength": 1, "pattern": "^\\S(?:.*\\S)?$"}
+  }
+}

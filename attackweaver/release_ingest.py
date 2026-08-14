@@ -19,6 +19,7 @@ import math
 import os
 from pathlib import Path
 import re
+import sqlite3
 import tempfile
 from types import MappingProxyType
 from typing import (
@@ -1558,6 +1559,256 @@ def ingest_dataset_release(
     return ReleaseIngestionArtifact(parsed.events, manifest)
 
 
+def ingest_dataset_release_to_files(
+    registry: DatasetReleaseRegistry,
+    dataset_id: str,
+    source_files: Sequence[PathLike],
+    event_path: PathLike,
+    manifest_path: PathLike,
+    *,
+    dataset_slice: Optional[DatasetSlice] = None,
+    source_root: Optional[PathLike] = None,
+) -> ReleaseIngestionManifest:
+    """Stream a release directly to canonical JSONL and a signed manifest.
+
+    OpTC is the source used by the 10--60 GB RQ5 volume points.  Its parser,
+    canonical serializer, digest, accounting, and duplicate-ID registry all
+    operate incrementally here.  The ordinary in-memory API remains available
+    to callers that need an inspectable ``ReleaseIngestionArtifact``.
+    """
+
+    if not isinstance(registry, DatasetReleaseRegistry):
+        raise TypeError("registry must be a DatasetReleaseRegistry")
+    release = registry.dataset(dataset_id)
+    selected_slice = dataset_slice or DatasetSlice()
+    if not isinstance(selected_slice, DatasetSlice):
+        raise TypeError("dataset_slice must be a DatasetSlice")
+    selected_slice.validate_for(release)
+    output = Path(event_path)
+    manifest_output = Path(manifest_path)
+    if output.resolve() == manifest_output.resolve():
+        raise ValueError("event and manifest output paths must differ")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    manifest_output.parent.mkdir(parents=True, exist_ok=True)
+    for target in (output, manifest_output):
+        if target.is_symlink() or target.exists():
+            raise FileExistsError(
+                f"release output must be a fresh non-symlink path: {target}"
+            )
+    sources = _resolve_sources(release, source_files, source_root)
+    source_paths = {item.path.resolve() for item in sources}
+    if output.resolve() in source_paths or manifest_output.resolve() in source_paths:
+        raise ValueError("release outputs cannot overwrite source files")
+
+    # RQ5 uses OpTC.  Other release formats preserve their existing, fully
+    # validated public API until a caller explicitly requests their artifact.
+    if release.parser != "optc_jsonl_csv":
+        artifact = ingest_dataset_release(
+            registry,
+            dataset_id,
+            source_files,
+            dataset_slice=selected_slice,
+            source_root=source_root,
+        )
+        event_descriptor, event_stage_name = tempfile.mkstemp(
+            prefix=f".{output.name}.", dir=str(output.parent)
+        )
+        os.close(event_descriptor)
+        manifest_descriptor, manifest_stage_name = tempfile.mkstemp(
+            prefix=f".{manifest_output.name}.", dir=str(manifest_output.parent)
+        )
+        os.close(manifest_descriptor)
+        event_stage = Path(event_stage_name)
+        manifest_stage = Path(manifest_stage_name)
+        try:
+            artifact.write(event_stage, manifest_stage)
+            os.link(event_stage, output)
+            try:
+                os.link(manifest_stage, manifest_output)
+            except BaseException:
+                os.unlink(output)
+                raise
+        finally:
+            for stage in (event_stage, manifest_stage):
+                try:
+                    os.unlink(stage)
+                except FileNotFoundError:
+                    pass
+        return artifact.manifest
+
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{output.name}.", dir=str(output.parent)
+    )
+    temporary = Path(temporary_name)
+    id_descriptor, id_name = tempfile.mkstemp(
+        prefix=f".{output.name}.ids.", dir=str(output.parent)
+    )
+    os.close(id_descriptor)
+    id_path = Path(id_name)
+    connection = sqlite3.connect(str(id_path))
+    connection.execute("PRAGMA journal_mode=OFF")
+    connection.execute("PRAGMA synchronous=OFF")
+    connection.execute(
+        "CREATE TABLE ids(event_id TEXT PRIMARY KEY) WITHOUT ROWID"
+    )
+    digest = hashlib.sha256()
+    candidates = 0
+    filtered = 0
+    source_records = 0
+    emitted = 0
+    try:
+        with os.fdopen(descriptor, "wb") as handle, connection:
+            for record in _iter_optc_records(sources):
+                source_records += 1
+                actor_id = _optc_identifier(record.value, "actorID")
+                object_id = _optc_identifier(record.value, "objectID")
+                actor_type = canonical_entity_type(
+                    _optc_symbol(record.value, "actor_type")
+                )
+                object_type = canonical_entity_type(
+                    _optc_symbol(record.value, "object")
+                )
+                action_value = _optc_symbol(record.value, "action")
+                if not isinstance(action_value, str):
+                    raise ValueError("OpTC.action must be text")
+                action = canonical_relation(action_value)
+                timestamp = _optc_value(record.value, "timestamp")
+                if isinstance(timestamp, bool):
+                    raise ValueError("OpTC timestamp cannot be boolean")
+                _timestamp_key(timestamp, "OpTC.timestamp")
+                native_id = (
+                    _unwrap_avro_scalar(record.value["id"], "OpTC.id")
+                    if "id" in record.value
+                    and record.value["id"] not in (None, "")
+                    else None
+                )
+                hostname = (
+                    _unwrap_avro_scalar(
+                        record.value["hostname"], "OpTC.hostname"
+                    )
+                    if "hostname" in record.value
+                    and record.value["hostname"] not in (None, "")
+                    else None
+                )
+                event_id = _stable_event_id(
+                    release,
+                    record,
+                    "objectID",
+                    native_id,
+                    actor_id,
+                    object_id,
+                    action,
+                    timestamp,
+                )
+                identified = IdentifiedAuditEvent(
+                    event_id=event_id,
+                    event=AuditEvent(
+                        actor_id=actor_id,
+                        actor_type=actor_type,
+                        object_id=object_id,
+                        object_type=object_type,
+                        relation=action,
+                        timestamp=timestamp,
+                        namespace=release.namespace,
+                    ),
+                    source_record_number=record.global_number,
+                )
+                context = _context(
+                    record,
+                    timestamp=timestamp,
+                    action=action,
+                    actor_id=actor_id,
+                    actor_type=actor_type,
+                    object_id=object_id,
+                    object_type=object_type,
+                    extras={"native_event_id": native_id, "hostname": hostname},
+                )
+                candidates += 1
+                if not selected_slice.selects(context):
+                    filtered += 1
+                    continue
+                try:
+                    connection.execute(
+                        "INSERT INTO ids(event_id) VALUES (?)", (event_id,)
+                    )
+                except sqlite3.IntegrityError as exc:
+                    raise ValueError(f"stable event ID collision: {event_id}") from exc
+                row = _canonical_json(_event_row(identified)) + b"\n"
+                handle.write(row)
+                digest.update(row)
+                emitted += 1
+            if source_records == 0:
+                raise ValueError("OpTC source contains no audit records")
+            if emitted == 0:
+                raise ValueError("selected release slice contains no audit events")
+            handle.flush()
+            os.fsync(handle.fileno())
+        _verify_source_bytes(sources)
+        source_digests = tuple(source.digest for source in sources)
+        manifest = ReleaseIngestionManifest(
+            dataset_id=release.dataset_id,
+            parser=release.parser,
+            schema=release.schema,
+            namespace=release.namespace,
+            registry_sha256=registry.registry_sha256,
+            dataset_config_sha256=release.config_sha256,
+            slice_sha256=selected_slice.slice_sha256,
+            source_set_sha256=_canonical_sha256(
+                [item.to_dict() for item in source_digests]
+            ),
+            source_files=source_digests,
+            source_record_count=source_records,
+            entity_record_count=0,
+            event_record_count=source_records,
+            non_edge_event_count=0,
+            candidate_event_count=candidates,
+            filtered_event_count=filtered,
+            event_count=emitted,
+            canonical_events_sha256=digest.hexdigest(),
+        )
+        manifest_bytes = json.dumps(
+            manifest.to_dict(),
+            allow_nan=False,
+            ensure_ascii=False,
+            indent=2,
+            sort_keys=True,
+        ).encode("utf-8") + b"\n"
+        manifest_descriptor, manifest_stage_name = tempfile.mkstemp(
+            prefix=f".{manifest_output.name}.", dir=str(manifest_output.parent)
+        )
+        manifest_stage = Path(manifest_stage_name)
+        try:
+            with os.fdopen(manifest_descriptor, "wb") as handle:
+                handle.write(manifest_bytes)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.link(temporary, output)
+            try:
+                os.link(manifest_stage, manifest_output)
+            except BaseException:
+                os.unlink(output)
+                raise
+        finally:
+            try:
+                os.unlink(manifest_stage)
+            except FileNotFoundError:
+                pass
+        os.unlink(temporary)
+        return manifest
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+    finally:
+        connection.close()
+        try:
+            os.unlink(id_path)
+        except FileNotFoundError:
+            pass
+
+
 def verify_release_ingestion_sources(
     artifact: ReleaseIngestionArtifact,
     registry: DatasetReleaseRegistry,
@@ -1593,33 +1844,62 @@ def verify_canonical_event_jsonl(
     """Verify byte-level and canonical-encoding integrity of a written event file."""
 
     source = Path(path)
-    raw = source.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != manifest.canonical_events_sha256:
+    if source.is_symlink() or not source.is_file():
+        raise ValueError("canonical event JSONL must be a regular file")
+    before = source.stat()
+    digest = hashlib.sha256()
+    row_count = 0
+    validation_error: Optional[ValueError] = None
+    with source.open("rb") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            digest.update(line)
+            if validation_error is not None:
+                continue
+            if line == b"\n" or not line.endswith(b"\n"):
+                validation_error = ValueError(
+                    "canonical event JSONL records must be non-empty and newline terminated"
+                )
+                continue
+            encoded = line[:-1]
+            try:
+                value = json.loads(
+                    encoded.decode("utf-8"),
+                    object_pairs_hook=_unique_json_object,
+                    parse_constant=lambda constant: (_ for _ in ()).throw(
+                        ValueError(f"non-finite JSON constant {constant}")
+                    ),
+                )
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+                validation_error = ValueError(
+                    f"invalid canonical event JSON at line {line_number}"
+                )
+                validation_error.__cause__ = error
+                continue
+            if not isinstance(value, Mapping):
+                validation_error = ValueError(
+                    "canonical event JSONL records must be objects"
+                )
+                continue
+            if _canonical_json(value) + b"\n" != line:
+                validation_error = ValueError(
+                    "event JSONL does not use canonical encoding"
+                )
+                continue
+            row_count += 1
+    after = source.stat()
+    if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
+        after.st_dev,
+        after.st_ino,
+        after.st_size,
+        after.st_mtime_ns,
+    ):
+        raise ValueError("canonical event JSONL changed while it was verified")
+    if digest.hexdigest() != manifest.canonical_events_sha256:
         raise ValueError("canonical event JSONL digest differs from the manifest")
-    rows = []
-    for line_number, line in enumerate(raw.splitlines(), start=1):
-        if not line:
-            raise ValueError("canonical event JSONL contains a blank record")
-        try:
-            value = json.loads(
-                line,
-                object_pairs_hook=_unique_json_object,
-                parse_constant=lambda constant: (_ for _ in ()).throw(
-                    ValueError(f"non-finite JSON constant {constant}")
-                ),
-            )
-        except (json.JSONDecodeError, ValueError) as error:
-            raise ValueError(
-                f"invalid canonical event JSON at line {line_number}"
-            ) from error
-        if not isinstance(value, Mapping):
-            raise ValueError("canonical event JSONL records must be objects")
-        rows.append(value)
-    if len(rows) != manifest.event_count:
+    if validation_error is not None:
+        raise validation_error
+    if row_count != manifest.event_count:
         raise ValueError("canonical event JSONL count differs from the manifest")
-    expected = b"".join(_canonical_json(row) + b"\n" for row in rows)
-    if expected != raw:
-        raise ValueError("event JSONL does not use canonical encoding")
 
 
 __all__ = [
@@ -1631,6 +1911,7 @@ __all__ = [
     "ReleaseIngestionManifest",
     "SourceFileDigest",
     "ingest_dataset_release",
+    "ingest_dataset_release_to_files",
     "load_dataset_release_registry",
     "verify_canonical_event_jsonl",
     "verify_release_ingestion_sources",

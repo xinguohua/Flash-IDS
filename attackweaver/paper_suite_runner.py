@@ -1,13 +1,13 @@
 """Hash-bound, resumable execution of the complete paper-suite plan.
 
 Every completed cell comes from an explicit subprocess evaluator.  The
-checkpoint binds the canonical 1,720-point plan, all planning-input hashes,
+checkpoint binds the canonical 2,220-point plan, all planning-input hashes,
 the evaluator identity, every point specification, and every measured output.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import InitVar, dataclass, replace
 from functools import cached_property
 import hashlib
 import json
@@ -15,22 +15,28 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 from types import MappingProxyType
 from typing import Any, Dict, Mapping, Optional, Sequence, Tuple, Union
 
+from .paper_cell_evidence import verify_paper_cell_measurement
 from .paper_suite import (
     DEFAULT_SEEDS,
+    PAPER_SUITE_POINT_COUNT,
     PaperRunPoint,
     PaperSuitePlan,
     build_paper_suite_plan,
 )
+from .reproduction_workflow import build_repository_source_tree_binding
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
-_LEDGER_VERSION = "attackweaver.paper-suite-ledger.v1"
-_EVALUATOR_PROTOCOL = "attackweaver.paper-suite-evaluator.v1"
+_LEDGER_VERSION = "attackweaver.paper-suite-ledger.v3"
+_EVALUATOR_PROTOCOL = "attackweaver.paper-suite-evaluator.v2"
+CANONICAL_EVALUATOR_ID = "attackweaver-first-party-router"
+_CANONICAL_EVALUATOR_MODULE = "attackweaver.paper_cell_evaluator"
 
 
 def _canonical_bytes(value: object) -> bytes:
@@ -90,6 +96,67 @@ def _require_sha256(name: str, value: object) -> str:
     return value
 
 
+def canonical_paper_suite_evaluator_sha256(
+    repository_root: Union[str, Path],
+) -> str:
+    """Return the semantic identity of the repository-owned paper evaluator."""
+
+    source_tree = build_repository_source_tree_binding(Path(repository_root))
+    return _sha256_json(
+        {
+            "evaluator_id": CANONICAL_EVALUATOR_ID,
+            "module": _CANONICAL_EVALUATOR_MODULE,
+            "protocol": _EVALUATOR_PROTOCOL,
+            "source_tree_sha256": source_tree.source_tree_sha256,
+        }
+    )
+
+
+def validate_canonical_paper_suite_evaluator_command(
+    command: Sequence[str],
+    repository_root: Union[str, Path],
+) -> None:
+    """Reject a canonical evaluator label on any non-first-party command."""
+
+    values = tuple(command)
+    if len(values) != 11 or values[1:3] != ("-m", _CANONICAL_EVALUATOR_MODULE):
+        raise ValueError(
+            "canonical paper-suite evaluator must invoke the first-party module"
+        )
+    executable = Path(values[0]).expanduser()
+    if not executable.is_absolute() or executable.is_symlink() or not executable.is_file():
+        raise ValueError("canonical paper-suite evaluator executable is invalid")
+    raw_options = values[3:]
+    if len(raw_options) % 2 != 0:
+        raise ValueError("canonical paper-suite evaluator options are invalid")
+    options: Dict[str, str] = {}
+    for index in range(0, len(raw_options), 2):
+        option, value = raw_options[index : index + 2]
+        if option in options:
+            raise ValueError("canonical paper-suite evaluator options must be unique")
+        options[option] = value
+    if set(options) != {
+        "--asset-root",
+        "--assets",
+        "--repository-root",
+        "--routing",
+    }:
+        raise ValueError(
+            "canonical paper-suite evaluator requires routing, assets, repository, "
+            "and artifact roots"
+        )
+    repository = Path(repository_root).resolve()
+    if Path(options["--repository-root"]).resolve() != repository:
+        raise ValueError("canonical evaluator repository root differs from the plan")
+    for option in ("--routing", "--assets"):
+        path = Path(options[option]).expanduser()
+        if not path.is_absolute() or path.is_symlink() or not path.is_file():
+            raise ValueError(f"canonical evaluator {option} must be a regular file")
+    asset_root = Path(options["--asset-root"]).expanduser()
+    if not asset_root.is_absolute() or asset_root.is_symlink() or not asset_root.is_dir():
+        raise ValueError("canonical evaluator --asset-root must be a regular directory")
+
+
 def _normalize_hashes(values: Mapping[str, str]) -> Mapping[str, str]:
     if not isinstance(values, Mapping) or not values:
         raise ValueError("input_sha256 must be a non-empty mapping")
@@ -144,7 +211,7 @@ class PaperSuiteRunSpec:
     def spec_sha256(self) -> str:
         # plan_sha256 already commits to the complete input_sha256 mapping;
         # hashing it here avoids redundantly encoding the same 17-file map for
-        # every one of the 1,720 cells while preserving the transitive binding.
+        # every one of the 2,220 cells while preserving the transitive binding.
         return _sha256_json(
             {
                 "plan_sha256": self.plan_sha256,
@@ -185,6 +252,7 @@ class PaperSuiteEvaluationResult:
 
     metrics: Mapping[str, float]
     artifact_sha256: str
+    artifact_path: Union[str, Path]
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "metrics", _normalize_metrics(self.metrics))
@@ -193,6 +261,13 @@ class PaperSuiteEvaluationResult:
             "artifact_sha256",
             _require_sha256("artifact_sha256", self.artifact_sha256),
         )
+        path = Path(_require_text("artifact_path", str(self.artifact_path))).expanduser()
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("artifact_path must identify an existing regular file")
+        resolved = path.resolve()
+        if hashlib.sha256(resolved.read_bytes()).hexdigest() != self.artifact_sha256:
+            raise ValueError("artifact_path bytes do not match artifact_sha256")
+        object.__setattr__(self, "artifact_path", resolved)
 
 
 class SubprocessPaperSuiteEvaluator:
@@ -211,33 +286,77 @@ class SubprocessPaperSuiteEvaluator:
             or timeout_seconds <= 0
         ):
             raise ValueError("timeout_seconds must be finite and positive")
-        self.command = values
+        effective = list(values)
+        executable = Path(values[0]).expanduser()
+        if not executable.is_absolute():
+            located = shutil.which(values[0])
+            if located is None:
+                raise ValueError(f"evaluator executable is not available: {values[0]}")
+            executable = Path(located)
+        executable = executable.resolve(strict=True)
+        if not executable.is_file():
+            raise ValueError("evaluator executable must resolve to a regular file")
+        effective[0] = str(executable)
+        bindings: Dict[str, Mapping[str, object]] = {}
+        for index, value in enumerate(effective):
+            path = Path(value).expanduser()
+            if not path.is_file():
+                continue
+            if path.is_symlink():
+                raise ValueError("evaluator command files cannot be symbolic links")
+            resolved = path.resolve()
+            effective[index] = str(resolved)
+            bindings[str(index)] = {
+                "bytes": resolved.stat().st_size,
+                "path": str(resolved),
+                "sha256": hashlib.sha256(resolved.read_bytes()).hexdigest(),
+            }
+        if "0" not in bindings:
+            raise ValueError("evaluator executable bytes must be hash-bound")
+        self.command = tuple(effective)
+        self._file_bindings = MappingProxyType(dict(bindings))
         self.timeout_seconds = float(timeout_seconds)
+        self.cwd = Path.cwd().resolve()
+        self._environment = MappingProxyType(dict(os.environ))
+        self._environment_sha256 = MappingProxyType(
+            {
+                name: hashlib.sha256(value.encode("utf-8")).hexdigest()
+                for name, value in sorted(self._environment.items())
+            }
+        )
 
     @property
     def identity_sha256(self) -> str:
-        bindings = {}
-        for index, value in enumerate(self.command):
-            path = Path(value).expanduser()
-            if path.is_file():
-                bindings[str(index)] = {
-                    "bytes": path.stat().st_size,
-                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-                }
         return _sha256_json(
             {
                 "command": list(self.command),
-                "file_bindings": bindings,
+                "cwd": str(self.cwd),
+                "environment_sha256": dict(self._environment_sha256),
+                "file_bindings": dict(self._file_bindings),
                 "protocol": _EVALUATOR_PROTOCOL,
+                "timeout_seconds": self.timeout_seconds,
             }
         )
+
+    def _verify_command_files(self) -> None:
+        for binding in self._file_bindings.values():
+            path = Path(str(binding["path"]))
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("a bound evaluator command file is unavailable")
+            if path.stat().st_size != binding["bytes"] or hashlib.sha256(
+                path.read_bytes()
+            ).hexdigest() != binding["sha256"]:
+                raise ValueError("a bound evaluator command file changed")
 
     def __call__(self, specification: PaperSuiteRunSpec) -> PaperSuiteEvaluationResult:
         if not isinstance(specification, PaperSuiteRunSpec):
             raise TypeError("paper-suite evaluator requires a PaperSuiteRunSpec")
+        self._verify_command_files()
         try:
             completed = subprocess.run(
                 list(self.command),
+                cwd=str(self.cwd),
+                env=dict(self._environment),
                 input=_canonical_bytes(specification.to_dict()).decode("utf-8") + "\n",
                 capture_output=True,
                 text=True,
@@ -254,10 +373,17 @@ class SubprocessPaperSuiteEvaluator:
                 f"paper-suite evaluator failed for {specification.point.run_id} "
                 f"with exit code {completed.returncode}: {detail}"
             )
+        self._verify_command_files()
         payload = _strict_json_loads(completed.stdout)
-        _exact_keys(payload, ("artifact_sha256", "metrics"), "evaluator result")
+        _exact_keys(
+            payload,
+            ("artifact_path", "artifact_sha256", "metrics"),
+            "evaluator result",
+        )
         return PaperSuiteEvaluationResult(
-            metrics=payload["metrics"], artifact_sha256=payload["artifact_sha256"]
+            metrics=payload["metrics"],
+            artifact_sha256=payload["artifact_sha256"],
+            artifact_path=payload["artifact_path"],
         )
 
 
@@ -267,6 +393,7 @@ class PaperSuiteRunArtifact:
     spec_sha256: str
     metrics: Mapping[str, float]
     output_artifact_sha256: str
+    output_artifact_path: str
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "run_id", _require_text("run_id", self.run_id))
@@ -281,10 +408,23 @@ class PaperSuiteRunArtifact:
                 "output_artifact_sha256", self.output_artifact_sha256
             ),
         )
+        path = Path(
+            _require_text("output_artifact_path", self.output_artifact_path)
+        ).expanduser()
+        if not path.is_absolute():
+            raise ValueError("output_artifact_path must be absolute")
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(
+                "output_artifact_path must identify an existing regular file"
+            )
+        if hashlib.sha256(path.read_bytes()).hexdigest() != self.output_artifact_sha256:
+            raise ValueError("output artifact bytes do not match its SHA-256")
+        object.__setattr__(self, "output_artifact_path", str(path.resolve()))
 
     def _content_dict(self) -> Dict[str, object]:
         return {
             "metrics": dict(self.metrics),
+            "output_artifact_path": self.output_artifact_path,
             "output_artifact_sha256": self.output_artifact_sha256,
             "run_id": self.run_id,
             "spec_sha256": self.spec_sha256,
@@ -305,6 +445,7 @@ class PaperSuiteRunArtifact:
             payload,
             (
                 "metrics",
+                "output_artifact_path",
                 "output_artifact_sha256",
                 "record_sha256",
                 "run_id",
@@ -316,6 +457,7 @@ class PaperSuiteRunArtifact:
             run_id=payload["run_id"],
             spec_sha256=payload["spec_sha256"],
             metrics=payload["metrics"],
+            output_artifact_path=payload["output_artifact_path"],
             output_artifact_sha256=payload["output_artifact_sha256"],
         )
         if payload["record_sha256"] != artifact.record_sha256:
@@ -331,14 +473,20 @@ class PaperSuiteLedger:
     evaluator_id: str
     evaluator_sha256: str
     artifacts: Tuple[PaperSuiteRunArtifact, ...] = ()
+    _trusted_artifact_prefix: InitVar[int] = 0
 
-    def __post_init__(self) -> None:
+    def __post_init__(self, _trusted_artifact_prefix: int) -> None:
         specs = tuple(self.specifications)
         artifacts = tuple(self.artifacts)
-        if len(specs) != 1720 or any(
+        if _trusted_artifact_prefix != 0:
+            raise ValueError("artifact verification cannot be bypassed")
+        if len(specs) != PAPER_SUITE_POINT_COUNT or any(
             not isinstance(spec, PaperSuiteRunSpec) for spec in specs
         ):
-            raise ValueError("paper-suite ledger requires exactly 1,720 specifications")
+            raise ValueError(
+                "paper-suite ledger requires exactly "
+                f"{PAPER_SUITE_POINT_COUNT:,} specifications"
+            )
         reference = specs[0]
         if any(
             spec.plan_sha256 != reference.plan_sha256
@@ -374,6 +522,10 @@ class PaperSuiteLedger:
         )
         if any(not isinstance(row, PaperSuiteRunArtifact) for row in artifacts):
             raise TypeError("artifacts must be PaperSuiteRunArtifact values")
+        if len({row.output_artifact_path for row in artifacts}) != len(artifacts):
+            raise ValueError(
+                "each paper-suite point requires a distinct output artifact"
+            )
         by_hash = {spec.spec_sha256: spec for spec in specs}
         order = {spec.spec_sha256: index for index, spec in enumerate(specs)}
         seen = set()
@@ -386,6 +538,15 @@ class PaperSuiteLedger:
                 raise ValueError("paper-suite artifact refers to a foreign specification")
             if set(artifact.metrics) != set(spec.point.metrics):
                 raise ValueError("paper-suite artifact metrics differ from the plan")
+            verified_metrics = verify_paper_cell_measurement(
+                spec,
+                artifact.output_artifact_path,
+                artifact.output_artifact_sha256,
+            )
+            if dict(artifact.metrics) != dict(verified_metrics):
+                raise ValueError(
+                    "paper-suite artifact metrics differ from its raw evidence"
+                )
         artifacts = tuple(sorted(artifacts, key=lambda row: order[row.spec_sha256]))
         if tuple(order[row.spec_sha256] for row in artifacts) != tuple(
             range(len(artifacts))
@@ -413,7 +574,25 @@ class PaperSuiteLedger:
         return len(self.artifacts) == len(self.specifications)
 
     def with_artifact(self, artifact: PaperSuiteRunArtifact) -> "PaperSuiteLedger":
-        return replace(self, artifacts=self.artifacts + (artifact,))
+        return replace(
+            self,
+            artifacts=self.artifacts + (artifact,),
+            _trusted_artifact_prefix=0,
+        )
+
+    def _verify_all_artifacts(self) -> None:
+        by_hash = {spec.spec_sha256: spec for spec in self.specifications}
+        for artifact in self.artifacts:
+            spec = by_hash[artifact.spec_sha256]
+            verified = verify_paper_cell_measurement(
+                spec,
+                artifact.output_artifact_path,
+                artifact.output_artifact_sha256,
+            )
+            if dict(verified) != dict(artifact.metrics):
+                raise ValueError(
+                    "paper-suite artifact metrics differ from its raw evidence"
+                )
 
     def _content_dict(self) -> Dict[str, object]:
         return {
@@ -501,8 +680,18 @@ class PaperSuiteLedger:
         return cls.from_dict(payload, plan)
 
     def save_atomic(self, path: Union[str, Path]) -> Path:
+        self._verify_all_artifacts()
         destination = Path(path)
+        if destination.is_symlink():
+            raise ValueError("paper-suite checkpoint cannot be a symbolic link")
         destination.parent.mkdir(parents=True, exist_ok=True)
+        current = destination.parent.absolute()
+        while current != current.parent:
+            if current.is_symlink():
+                raise ValueError(
+                    "paper-suite checkpoint cannot traverse a symbolic link"
+                )
+            current = current.parent
         descriptor, temporary_name = tempfile.mkstemp(
             prefix=f".{destination.name}.",
             suffix=".tmp",
@@ -521,6 +710,7 @@ class PaperSuiteLedger:
         return destination
 
     def long_form_records(self) -> Tuple[Dict[str, object], ...]:
+        self._verify_all_artifacts()
         by_hash = {spec.spec_sha256: spec for spec in self.specifications}
         rows = []
         for artifact in self.artifacts:
@@ -536,6 +726,7 @@ class PaperSuiteLedger:
                         "input_sha256": dict(spec.input_sha256),
                         "method": point.method,
                         "metric": metric,
+                        "output_artifact_path": artifact.output_artifact_path,
                         "output_artifact_sha256": artifact.output_artifact_sha256,
                         "plan_sha256": spec.plan_sha256,
                         "record_sha256": artifact.record_sha256,
@@ -642,20 +833,29 @@ def run_paper_suite(
             run_id=specification.point.run_id,
             spec_sha256=specification.spec_sha256,
             metrics=result.metrics,
+            output_artifact_path=str(result.artifact_path),
             output_artifact_sha256=result.artifact_sha256,
         )
         current = current.with_artifact(artifact)
+        current.save_atomic(path)
+    if current.artifacts:
+        # Re-open every retained dependency before returning even a partial
+        # ledger.  A later evaluator call cannot silently alter an earlier cell.
+        current = replace(current, _trusted_artifact_prefix=0)
         current.save_atomic(path)
     return current
 
 
 __all__ = [
+    "CANONICAL_EVALUATOR_ID",
     "PaperSuiteEvaluationResult",
     "PaperSuiteLedger",
     "PaperSuiteRunArtifact",
     "PaperSuiteRunSpec",
     "SubprocessPaperSuiteEvaluator",
     "build_paper_suite_ledger",
+    "canonical_paper_suite_evaluator_sha256",
     "load_verified_paper_suite_plan",
     "run_paper_suite",
+    "validate_canonical_paper_suite_evaluator_command",
 ]

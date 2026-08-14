@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from attackweaver.cli import _load_query_perturbation
 from attackweaver.graph import (
     CanonicalEdge,
     CanonicalGraph,
@@ -14,6 +15,7 @@ from attackweaver.perturbations import (
     apply_benign_camouflage,
     apply_ioc_dilution,
     benign_camouflage_manifest,
+    derive_attack_neighborhood_camouflage_pool,
     graph_edge_identifier_map,
     graph_edge_identifiers,
     ioc_dilution_manifest,
@@ -162,6 +164,8 @@ def test_manifest_validation_rejects_ambiguous_or_non_paper_inputs():
         ioc_dilution_manifest(_ids("ioc"), percentage=30, seed=True)
     with pytest.raises(ValueError, match="cannot be empty"):
         benign_camouflage_manifest([], percentage=30, seed=1)
+    with pytest.raises(ValueError, match="too small.*nested"):
+        standard_ioc_dilution_manifests(["only-one", "only-two"], seed=1)
 
 
 def test_manifest_file_contains_selection_and_verifiable_hash(tmp_path):
@@ -248,6 +252,79 @@ def test_benign_camouflage_requires_disjoint_real_entities():
 
 
 @pytest.mark.parametrize("percentage,expected_count", [(30, 3), (50, 5)])
+def test_paper_camouflage_uses_attack_edge_count_and_real_attack_neighbors(
+    percentage, expected_count
+):
+    provenance = _chain_graph("attack-neighborhood", 10)
+    shared = provenance.nodes[0]
+    benign_nodes = provenance.nodes
+    other_nodes = provenance.nodes[1:]
+    benign = CanonicalGraph(
+        nodes=benign_nodes,
+        edges=tuple(
+            CanonicalEdge(
+                head=shared.id,
+                relation=f"BENIGN_WRITE_{index}",
+                tail=other_nodes[index % len(other_nodes)].id,
+                count=1,
+                first_timestamp=3000 + index,
+                last_timestamp=3000 + index,
+            )
+            for index in range(12)
+        ),
+    )
+    attack_nodes = tuple(node.id for node in provenance.nodes)
+    reference_edges = graph_edge_identifiers(provenance)
+    candidates, cohort = derive_attack_neighborhood_camouflage_pool(
+        provenance,
+        benign,
+        attack_node_ids=attack_nodes,
+        reference_attack_edge_ids=reference_edges,
+        seed=2026,
+    )
+    assert len(candidates) == 12
+    assert len(cohort) == len(reference_edges) == 10
+    manifest = benign_camouflage_manifest(
+        cohort, percentage=percentage, seed=2026
+    )
+    result = apply_benign_camouflage(
+        provenance,
+        benign,
+        manifest,
+        eligible_edge_ids=cohort,
+        attack_node_ids=attack_nodes,
+        reference_attack_edge_ids=reference_edges,
+    )
+    assert result.actual_edges_added == expected_count
+    assert shared.id in {node.id for node in result.result_graph.nodes}
+    assert all(
+        shared.id in (edge.head, edge.tail)
+        for edge in result.edge_id_map.values()
+    )
+    assert verify_graph_perturbation(
+        result,
+        provenance,
+        benign_graph=benign,
+        eligible_edge_ids=cohort,
+        attack_node_ids=attack_nodes,
+        reference_attack_edge_ids=reference_edges,
+    )
+
+
+def test_paper_camouflage_rejects_disconnected_or_undersized_benign_pool():
+    provenance = _chain_graph("attack-neighborhood", 10)
+    benign = _chain_graph("unrelated-benign", 10)
+    with pytest.raises(ValueError, match="no novel.*edge incident"):
+        derive_attack_neighborhood_camouflage_pool(
+            provenance,
+            benign,
+            attack_node_ids=tuple(node.id for node in provenance.nodes),
+            reference_attack_edge_ids=graph_edge_identifiers(provenance),
+            seed=2026,
+        )
+
+
+@pytest.mark.parametrize("percentage,expected_count", [(30, 3), (50, 5)])
 def test_ioc_dilution_removes_exact_selected_existing_edges(percentage, expected_count):
     query_graph = _chain_graph("query", 10)
     edge_map = graph_edge_identifier_map(query_graph)
@@ -259,9 +336,19 @@ def test_ioc_dilution_removes_exact_selected_existing_edges(percentage, expected
     assert result.actual_edges_removed == expected_count
     assert result.actual_edges_added == 0
     assert result.actual_nodes_added == 0
-    assert result.actual_nodes_removed == 0
-    assert set(result.result_graph.nodes) == set(query_graph.nodes)
-    assert set(result.result_graph.edges) == set(query_graph.edges) - selected_edges
+    remaining_edges = set(query_graph.edges) - selected_edges
+    remaining_node_ids = {
+        endpoint
+        for edge in remaining_edges
+        for endpoint in (edge.head, edge.tail)
+    }
+    expected_removed_node_ids = {
+        node.id for node in query_graph.nodes if node.id not in remaining_node_ids
+    }
+    assert result.actual_nodes_removed == len(expected_removed_node_ids)
+    assert set(result.removed_node_ids) == expected_removed_node_ids
+    assert {node.id for node in result.result_graph.nodes} == remaining_node_ids
+    assert set(result.result_graph.edges) == remaining_edges
     assert result.parent_graph_sha256 == canonical_graph_sha256(query_graph)
     assert result.source_graph_sha256 is None
     assert result.parent_artifact_sha256 is None
@@ -283,10 +370,38 @@ def test_ioc_dilution_links_query_artifact_without_mutating_its_reviews():
     )
 
     assert result.actual_edges_removed == 3
+    assert result.actual_nodes_removed == len(result.removed_node_ids)
     assert result.parent_artifact_sha256 == artifact.artifact_sha256
     assert result.parent_graph_sha256 == artifact.graph_sha256
     assert artifact.to_dict() == artifact_payload_before
     assert verify_graph_perturbation(result, artifact, eligible_edge_ids=eligible_ids)
+
+
+def test_signed_ioc_artifact_is_the_query_graph_consumed_by_hunt(tmp_path):
+    query_graph = _chain_graph("typed-query", 10)
+    artifact = _query_artifact(query_graph)
+    manifest = ioc_dilution_manifest(
+        graph_edge_identifiers(query_graph), percentage=30, seed=2026
+    )
+    result = apply_ioc_dilution(artifact, manifest)
+    path = tmp_path / "dilution.json"
+    path.write_text(
+        json.dumps(result.to_dict(), sort_keys=True, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
+    consumed = _load_query_perturbation(path, artifact)
+    assert canonical_graph_sha256(consumed) == result.result_graph_sha256
+
+    tampered = result.to_dict()
+    tampered["parent_artifact_sha256"] = _sha("other query")
+    unsigned = dict(tampered)
+    unsigned.pop("application_sha256")
+    tampered["application_sha256"] = hashlib.sha256(
+        json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    path.write_text(json.dumps(tampered), encoding="utf-8")
+    with pytest.raises(ValueError, match="parent artifact"):
+        _load_query_perturbation(path, artifact)
 
 
 def test_graph_application_rejects_manifest_ids_not_grounded_in_graph():

@@ -121,12 +121,22 @@ commands:
 - `train-baseline` emits equivalent bound checkpoints for Poirot, DeepHunter,
   ProvG-Searcher, APT-CGLP, and IsoNet++;
 - `train-lora` emits the Qwen2.5-14B adapter, tokenizer, and training manifest;
+- `train-paper-seed-bundle` runs all four trainers for seeds 2026--2030,
+  enforces CUDA, and publishes one atomically verified bundle whose manifest
+  binds every training input and seed-specific checkpoint;
 - `extract-query`, `finalize-query`, and `verify-query` emit report-span-grounded
   query graphs only after three distinct reviewer identities, review digests,
   and unanimous consensus validate.
 - `verify-query-bundle` proves exact coverage of all 26 ordered scenarios,
-  26 unique query artifacts, and 78 unique independent review records before
-  suite execution.
+  26 unique query artifacts, and 78 byte-distinct canonical independent-review
+  JSON records before suite execution. It binds each record to one reviewer,
+  scenario, report, audit source, extraction, and final review; an `approve`
+  graph must equal the final verified attack graph, while a `revise` graph must
+  still have legal endpoints.
+
+The independent-review record and file SHA-256 values prove byte integrity and
+cross-artifact consistency only; they do not authenticate reviewer identity or
+constitute a digital signature.
 
 The local model is pinned to
 `Qwen/Qwen2.5-14B@97e1e76335b7017d8f67c08a19d103c0504298c9`.
@@ -135,7 +145,7 @@ top-p 1, and a 1,024-token output budget.
 
 ## Complete experiment matrix
 
-The paper-suite planner emits 1,720 deterministic execution points, each with
+The paper-suite planner emits 2,220 deterministic execution points, each with
 a run ID derived from the RQ, condition, method, dataset/scenario, seed,
 metrics, entrypoint, schema, and all fixed input hashes.
 
@@ -144,7 +154,7 @@ metrics, entrypoint, schema, and all fixed input hashes.
 | RQ1 | 240 | six methods, eight dataset views, five seeds |
 | RQ2 | 80 | four explainers, four datasets, five seeds |
 | RQ3 | 75 | eleven component points plus four partition-CF1 points, five seeds |
-| RQ4 | 500 | 25 one-factor points, four datasets, five seeds |
+| RQ4 | 1,000 | 25 one-factor points, eight release views, five seeds |
 | RQ5 | 150 | stage overhead and 10--60 GB scalability, five seeds |
 | RQ6 | 650 | 26 scenarios, two LLM backends, five seeds |
 | RQ7 | 25 | clean plus 30%/50% camouflage and dilution, five seeds |
@@ -152,13 +162,13 @@ metrics, entrypoint, schema, and all fixed input hashes.
 Current canonical plan SHA-256:
 
 ```text
-e4da87156ce5bb9ca3246f5581bc883050be313ec9ebd9818e2b98837284d2ec
+1aa1e989935bb4ad856f9d9a1c41af4fd11b4a2d3616eb790c1b281d87e65eee
 ```
 
-Current 28-node reproduction-workflow template SHA-256:
+Current 29-node reproduction-workflow template SHA-256:
 
 ```text
-8443f2109ad39585b4d3391f74c041d5bd209eaa1152aa1e0abed8fbacead724
+42163bb5558d60f3978c4f8517e2f63489becc3a8e550df4967a16f1f27a05e4
 ```
 
 ```bash
@@ -213,6 +223,10 @@ git diff --check
 
 For a complete acquisition-to-export execution, follow
 `REPRODUCTION.md`. `bind-reproduction-workflow` measures and seals every
-run-specific workspace input into the checked-in 28-node workflow template;
-`reproduce-paper` then executes all nine stages with atomic resume. The
-manuscript stays immutable throughout that protocol.
+run-specific workspace input, the complete first-party source tree, and the
+actually observed Python/package/platform/Torch/CUDA environment into the
+checked-in 29-node workflow template. `reproduce-paper` revalidates those
+bindings while executing all nine stages with atomic resume. An unavailable
+CUDA or `nvidia-smi` probe remains explicitly unavailable; no manuscript
+hardware version is substituted. The manuscript stays immutable throughout
+that protocol.

@@ -16,6 +16,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple
 
+from .experiment_runner import RQ4_DATASETS, RQ4_DEFAULT_DATASET
 from .scenario_registry import ScenarioRegistry
 
 
@@ -36,7 +37,7 @@ GRAPH_DATASETS = (
 )
 DATASET_FAMILIES = ("E3", "E5", "OpTC", "ATLAS")
 EVALUATION_DATASETS = ("DARPA-E3", "DARPA-E5", "OpTC", "ATLAS")
-SENSITIVITY_DATASETS = ("DARPA-E3-Trace", "DARPA-E5", "ATLAS", "OpTC")
+SENSITIVITY_DATASETS = RQ4_DATASETS
 SCALABILITY_VOLUMES_GB = (10, 20, 30, 40, 50, 60)
 RQ1_METHODS = (
     "Poirot",
@@ -62,6 +63,18 @@ RQ7_CONDITIONS = (
     "query-semantic-dilution-30",
     "query-semantic-dilution-50",
 )
+PAPER_SUITE_COUNTS: Mapping[str, int] = MappingProxyType(
+    {
+        "RQ1": 240,
+        "RQ2": 80,
+        "RQ3": 75,
+        "RQ4": 1000,
+        "RQ5": 150,
+        "RQ6": 650,
+        "RQ7": 25,
+    }
+)
+PAPER_SUITE_POINT_COUNT = sum(PAPER_SUITE_COUNTS.values())
 SWEEP_PARAMETERS = ("gamma", "lambda", "threshold", "max_depth", "top_k")
 PAPER_SWEEP_VALUES: Mapping[str, Tuple[float, ...]] = MappingProxyType(
     {
@@ -184,7 +197,11 @@ def _load_json(path: Path) -> Mapping[str, object]:
 
 def _sha256_file(path: Path) -> str:
     try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for block in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(block)
+        return digest.hexdigest()
     except FileNotFoundError as error:
         raise ValueError(f"required paper-suite input is absent: {path}") from error
 
@@ -327,6 +344,14 @@ class PaperSuitePlan:
         if len(set(run_ids)) != len(run_ids):
             raise ValueError("paper suite run IDs must be unique")
         object.__setattr__(self, "points", points)
+        actual_counts = {f"RQ{index}": 0 for index in range(1, 8)}
+        for point in points:
+            actual_counts[point.rq] += 1
+        if actual_counts != dict(PAPER_SUITE_COUNTS):
+            raise ValueError(
+                "paper suite must contain the fixed RQ1-RQ7 matrix; "
+                f"expected={dict(PAPER_SUITE_COUNTS)}, actual={actual_counts}"
+            )
         if not isinstance(self.input_sha256, Mapping) or not self.input_sha256:
             raise ValueError("input_sha256 must be a non-empty mapping")
         hashes: Dict[str, str] = {}
@@ -464,8 +489,18 @@ def _validate_fixed_inputs(
         if paper_values != expected or evaluation_values != expected:
             raise ValueError(f"RQ4 {parameter} values disagree with the paper grid")
 
-    if paper_eval.get("sensitivity_dataset") != SENSITIVITY_DATASETS[0]:
-        raise ValueError("paper sensitivity dataset must be DARPA-E3-Trace")
+    sensitivity_datasets = tuple(
+        _require_text("paper sensitivity dataset", value)
+        for value in _require_sequence(
+            "paper sensitivity datasets", paper_eval.get("sensitivity_datasets")
+        )
+    )
+    if sensitivity_datasets != SENSITIVITY_DATASETS:
+        raise ValueError(
+            "paper sensitivity datasets must be the eight ordered release views"
+        )
+    if paper_eval.get("sensitivity_dataset") != RQ4_DEFAULT_DATASET:
+        raise ValueError("paper sensitivity dataset must be E3-Trace")
     datasets = tuple(
         _require_text("evaluation dataset", value)
         for value in _require_sequence(
@@ -624,7 +659,7 @@ def build_paper_suite_plan(
             conditions=("graph-pair-effectiveness",),
             seeds=fixed_seeds,
             metrics=_GRAPH_METRICS,
-            entrypoint="attackweaver train-baseline / evaluate-scenario / aggregate-scenarios",
+            entrypoint="attackweaver execute-paper-point",
         )
     )
     points.extend(
@@ -636,7 +671,7 @@ def build_paper_suite_plan(
             conditions=("edge-evidence-interpretation",),
             seeds=fixed_seeds,
             metrics=("edge.roc_auc",),
-            entrypoint="attackweaver explain-pair / aggregate-scenarios",
+            entrypoint="attackweaver execute-paper-point",
         )
     )
     points.extend(
@@ -653,7 +688,7 @@ def build_paper_suite_plan(
                 "node.coverage",
                 "node.workload_reduction",
             ),
-            entrypoint="attackweaver run-rq3",
+            entrypoint="attackweaver execute-paper-point",
         )
     )
     points.extend(
@@ -665,13 +700,13 @@ def build_paper_suite_plan(
             conditions=("partition-quality",),
             seeds=fixed_seeds,
             metrics=("community_f1",),
-            entrypoint="attackweaver run-rq3 / evaluate-scenario / aggregate-scenarios",
+            entrypoint="attackweaver execute-paper-point",
         )
     )
     for dataset in SENSITIVITY_DATASETS:
         table = (
             "fig:param_analysis"
-            if dataset == SENSITIVITY_DATASETS[0]
+            if dataset == RQ4_DEFAULT_DATASET
             else "website:hyperparameter-sensitivity"
         )
         for parameter, value in rq4_conditions:
@@ -689,7 +724,7 @@ def build_paper_suite_plan(
                     conditions=(f"{parameter}={value}",),
                     seeds=fixed_seeds,
                     metrics=metrics,
-                    entrypoint="attackweaver run-rq4",
+                    entrypoint="attackweaver execute-paper-point",
                 )
             )
     for dataset in EVALUATION_DATASETS:
@@ -703,7 +738,7 @@ def build_paper_suite_plan(
                     conditions=("stage-wise-overhead",),
                     seeds=fixed_seeds,
                     metrics=_rq5_metrics(method),
-                    entrypoint="attackweaver hunt / aggregate-scenarios",
+                    entrypoint="attackweaver execute-paper-point",
                 )
             )
     for volume_gb in SCALABILITY_VOLUMES_GB:
@@ -723,7 +758,7 @@ def build_paper_suite_plan(
                     "stage_resources.search.gpu_peak_nvidia_smi_bytes",
                     "stage_resources.reconstruction.gpu_peak_nvidia_smi_bytes",
                 ),
-                entrypoint="attackweaver ingest-release / hunt / aggregate-scenarios",
+                entrypoint="attackweaver execute-paper-point",
             )
         )
     for method in RQ6_METHODS:
@@ -739,7 +774,7 @@ def build_paper_suite_plan(
                 conditions=("attack-chain-reconstruction",),
                 seeds=fixed_seeds,
                 metrics=metrics,
-                entrypoint="attackweaver hunt / evaluate-scenario / aggregate-scenarios",
+                entrypoint="attackweaver execute-paper-point",
             )
         )
     points.extend(
@@ -755,10 +790,7 @@ def build_paper_suite_plan(
                 "node.coverage",
                 "node.workload_reduction",
             ),
-            entrypoint=(
-                "attackweaver apply-benign-camouflage / apply-ioc-dilution / "
-                "hunt / aggregate-scenarios"
-            ),
+            entrypoint="attackweaver execute-paper-point",
         )
     )
 
@@ -778,6 +810,8 @@ __all__ = [
     "GRAPH_DATASETS",
     "INPUT_FILES",
     "MANUSCRIPT_SHA256",
+    "PAPER_SUITE_COUNTS",
+    "PAPER_SUITE_POINT_COUNT",
     "PAPER_SWEEP_VALUES",
     "PaperRunPoint",
     "PaperSuitePlan",

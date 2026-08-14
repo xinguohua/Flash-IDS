@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attackweaver.dev/schemas/paper_cell_request.schema.json",
+  "title": "AttackWeaver paper-cell execution request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "assets",
+    "assets_manifest",
+    "command",
+    "command_files",
+    "cwd",
+    "environment_sha256",
+    "protocol",
+    "route_id",
+    "routing_manifest",
+    "specification",
+    "timeout_seconds",
+    "workspace_root"
+  ],
+  "properties": {
+    "assets": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/file_binding"}
+    },
+    "assets_manifest": {"$ref": "#/$defs/file_binding"},
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "command_files": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[0-9]+$"},
+      "additionalProperties": {"$ref": "#/$defs/file_binding"}
+    },
+    "cwd": {"type": "string", "minLength": 1},
+    "environment_sha256": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/sha256"}
+    },
+    "protocol": {"const": "attackweaver.paper-cell-command.v3"},
+    "route_id": {"type": "string", "minLength": 1},
+    "routing_manifest": {"$ref": "#/$defs/file_binding"},
+    "specification": {"type": "object"},
+    "timeout_seconds": {"type": "number", "exclusiveMinimum": 0},
+    "workspace_root": {"type": "string", "minLength": 1}
+  },
+  "$defs": {
+    "file_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes", "path", "sha256"],
+      "properties": {
+        "bytes": {"type": "integer", "minimum": 0},
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

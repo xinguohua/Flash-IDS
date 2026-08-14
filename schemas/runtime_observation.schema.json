@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/runtime_observation.schema.json",
+  "title": "AttackWeaver source-bound runtime observation v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "sample_id",
+    "evidence_sha256",
+    "context",
+    "normalized_event_id",
+    "canonical_edge_id",
+    "event_binding_sha256",
+    "timestamp",
+    "timestamp_status",
+    "path_anchor_score",
+    "relation_importance_score",
+    "source_entity_importance_score",
+    "target_entity_importance_score",
+    "scoring_run_id",
+    "scoring_config_sha256",
+    "scoring_artifact_sha256",
+    "observation_sha256"
+  ],
+  "properties": {
+    "format_version": {
+      "const": "attackweaver-runtime-observation-v1"
+    },
+    "sample_id": {
+      "$ref": "#/$defs/nonemptyText"
+    },
+    "evidence_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "context": {
+      "$ref": "#/$defs/context"
+    },
+    "normalized_event_id": {
+      "$ref": "#/$defs/nonemptyText"
+    },
+    "canonical_edge_id": {
+      "$ref": "#/$defs/sha256"
+    },
+    "event_binding_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "timestamp": {
+      "type": ["number", "null"]
+    },
+    "timestamp_status": {
+      "enum": ["observed", "source-null"]
+    },
+    "path_anchor_score": {
+      "type": ["number", "null"]
+    },
+    "relation_importance_score": {
+      "type": "number"
+    },
+    "source_entity_importance_score": {
+      "type": "number"
+    },
+    "target_entity_importance_score": {
+      "type": "number"
+    },
+    "scoring_run_id": {
+      "$ref": "#/$defs/nonemptyText"
+    },
+    "scoring_config_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "scoring_artifact_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "observation_sha256": {
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"timestamp": {"type": "null"}},
+        "required": ["timestamp"]
+      },
+      "then": {
+        "properties": {"timestamp_status": {"const": "source-null"}}
+      },
+      "else": {
+        "properties": {"timestamp_status": {"const": "observed"}}
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "context": {
+            "properties": {"kind": {"const": "candidate"}},
+            "required": ["kind"]
+          }
+        },
+        "required": ["context"]
+      },
+      "then": {
+        "properties": {"path_anchor_score": {"type": "null"}}
+      },
+      "else": {
+        "properties": {"path_anchor_score": {"type": "number"}}
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nonemptyText": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "context": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "candidate_id",
+            "candidate_path_id",
+            "step_index"
+          ],
+          "properties": {
+            "kind": {"const": "candidate"},
+            "candidate_id": {"$ref": "#/$defs/nonemptyText"},
+            "candidate_path_id": {"type": "null"},
+            "step_index": {"type": "null"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "candidate_id",
+            "candidate_path_id",
+            "step_index"
+          ],
+          "properties": {
+            "kind": {"const": "path_step"},
+            "candidate_id": {"type": "null"},
+            "candidate_path_id": {"$ref": "#/$defs/nonemptyText"},
+            "step_index": {"type": "integer", "minimum": 0}
+          }
+        }
+      ]
+    }
+  }
+}

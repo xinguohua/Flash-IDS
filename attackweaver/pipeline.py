@@ -138,9 +138,10 @@ class GroundedCanonicalGraph:
     """Canonical graph plus a lossless merged-edge-to-event alignment."""
 
     graph: CanonicalGraph
-    observed_triples: Tuple[ObservedTriple, ...]
-    edge_event_ids: Tuple[Tuple[str, ...], ...]
+    observed_triples: Tuple[ObservedTriple, ...] = ()
+    edge_event_ids: Tuple[Tuple[str, ...], ...] = ()
     dropped_event_ids: Tuple[str, ...] = ()
+    external_store: Optional[Any] = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         observed = tuple(self.observed_triples)
@@ -149,6 +150,23 @@ class GroundedCanonicalGraph:
         object.__setattr__(self, "observed_triples", observed)
         object.__setattr__(self, "edge_event_ids", edge_event_ids)
         object.__setattr__(self, "dropped_event_ids", dropped)
+        if self.external_store is not None:
+            if observed or edge_event_ids or dropped:
+                raise PipelineAlignmentError(
+                    "external grounding cannot also contain in-memory event rows"
+                )
+            from .external_events import ExternalGroundedEventStore
+
+            if not isinstance(self.external_store, ExternalGroundedEventStore):
+                raise PipelineAlignmentError(
+                    "external_store must be an ExternalGroundedEventStore"
+                )
+            self.external_store.validate_graph(self.graph)
+            if self.external_store.event_count_for_graph(self.graph) <= 0:
+                raise PipelineAlignmentError(
+                    "external grounding must contain retained observed events"
+                )
+            return
         if len(edge_event_ids) != len(self.graph.edges):
             raise PipelineAlignmentError(
                 "edge_event_ids must align one-to-one with canonical graph edges"
@@ -208,12 +226,16 @@ class GroundedCanonicalGraph:
 
     @property
     def observed_by_id(self) -> Mapping[str, ObservedTriple]:
+        if self.external_store is not None:
+            return self.materialize().observed_by_id
         return MappingProxyType(
             {triple.edge_id: triple for triple in self.observed_triples}
         )
 
     @property
     def event_to_edge_index(self) -> Mapping[str, int]:
+        if self.external_store is not None:
+            return self.materialize().event_to_edge_index
         return MappingProxyType(
             {
                 event_id: edge_index
@@ -224,12 +246,47 @@ class GroundedCanonicalGraph:
 
     @property
     def edge_to_event_ids(self) -> Mapping[CanonicalTriple, Tuple[str, ...]]:
+        if self.external_store is not None:
+            return self.materialize().edge_to_event_ids
         return MappingProxyType(
             {
                 _edge_key(edge): event_ids
                 for edge, event_ids in zip(self.graph.edges, self.edge_event_ids)
             }
         )
+
+    @property
+    def is_external(self) -> bool:
+        return self.external_store is not None
+
+    @property
+    def observed_event_count(self) -> int:
+        if self.external_store is None:
+            return len(self.observed_triples)
+        return self.external_store.event_count_for_graph(self.graph)
+
+    def materialize(self) -> "GroundedCanonicalGraph":
+        if self.external_store is None:
+            return self
+        return self.external_store.materialize(self.graph)
+
+
+def build_external_grounded_graph(
+    source: object,
+    config: Optional[GraphBuildConfig] = None,
+) -> GroundedCanonicalGraph:
+    """Aggregate a strict JSONL source without retaining raw events in RAM."""
+
+    from .external_events import ExternalGroundedEventStore, StrictJsonlEventSource
+
+    if not isinstance(source, StrictJsonlEventSource):
+        raise TypeError("source must be a StrictJsonlEventSource")
+    store, graph = ExternalGroundedEventStore.from_source(source, config)
+    try:
+        return GroundedCanonicalGraph(graph=graph, external_store=store)
+    except BaseException:
+        store.close()
+        raise
 
 
 def build_grounded_canonical_graph(
@@ -316,6 +373,17 @@ def simplify_grounded_graph(
         evidence.graph, config, node_attributes=node_attributes
     )
     representatives = simplified.manifest.representative_by_node
+    if evidence.external_store is not None:
+        evidence.external_store.rewrite_for_simplification(
+            simplified.graph, representatives
+        )
+        return (
+            GroundedCanonicalGraph(
+                graph=simplified.graph,
+                external_store=evidence.external_store,
+            ),
+            simplified.manifest,
+        )
     output_keys = {_edge_key(edge) for edge in simplified.graph.edges}
     original_by_id = evidence.observed_by_id
     ids_by_key = {key: [] for key in output_keys}
@@ -390,6 +458,19 @@ def induced_community_subgraph(
         nodes=tuple(node for node in evidence.graph.nodes if node.id in selected),
         edges=tuple(evidence.graph.edges[index] for index in kept_indices),
     )
+    if evidence.external_store is not None:
+        if not graph.edges:
+            # Empty induced communities carry no matching evidence and are
+            # skipped by the hunt loop before tensorization.
+            return GroundedCanonicalGraph(
+                graph=graph,
+                observed_triples=(),
+                edge_event_ids=(),
+            )
+        return GroundedCanonicalGraph(
+            graph=graph,
+            external_store=evidence.external_store,
+        )
     kept_event_ids = {
         event_id
         for index in kept_indices
@@ -497,6 +578,11 @@ def _canonical_graph_fingerprint(graph: CanonicalGraph) -> str:
         payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True
     ).encode("utf-8")
     return hashlib.sha256(serialized).hexdigest()
+
+
+# Public name used by typed producer artifacts that must agree exactly with
+# the matcher/hunt graph identity (which intentionally omits counts/times).
+canonical_graph_fingerprint = _canonical_graph_fingerprint
 
 
 @dataclass(frozen=True)
@@ -865,7 +951,7 @@ def matching_output_to_reasoning_inputs(
         raise PipelineAlignmentError(
             "reasoning conversion requires raw-event grounding evidence"
         )
-    evidence = provenance.evidence
+    evidence = provenance.evidence.materialize()
     if tuple(output.matched.shape) != (1,) or output.matched.dtype is not torch.bool:
         raise PipelineMatchError("matched output must be one boolean decision")
     if require_match and not bool(output.matched[0].item()):
@@ -1004,6 +1090,8 @@ __all__ = [
     "TensorizedGraph",
     "build_grounded_canonical_graph",
     "build_grounded_graph",
+    "build_external_grounded_graph",
+    "canonical_graph_fingerprint",
     "execute_match",
     "execute_reasoning",
     "ground_reasoning_inputs",

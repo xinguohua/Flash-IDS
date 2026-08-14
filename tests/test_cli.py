@@ -357,34 +357,147 @@ def test_evaluate_scenario_command_writes_verified_manifest(tmp_path, capsys) ->
     assert payload["metrics"]["node.workload_reduction"] == 0.5
 
 
-def test_aggregate_scenarios_command_materializes_measured_run(tmp_path, capsys) -> None:
+def test_aggregate_scenarios_command_materializes_measured_run(
+    tmp_path, capsys, monkeypatch
+) -> None:
     manifests = []
+    artifacts = []
     for index in range(26):
         ground_truth, prediction = _scenario_artifacts(index)
+        artifacts.append((ground_truth, prediction))
         manifests.append(evaluate_scenario(ground_truth, prediction))
     evaluations = tmp_path / "evaluations.jsonl"
     export_scenario_jsonl(manifests, evaluations)
-    measurements = tmp_path / "measurements.json"
-    measurement_payload = {
+
+    def write_source(name, payload):
+        path = (tmp_path / name).resolve()
+        content = (
+            json.dumps(
+                payload,
+                ensure_ascii=False,
+                allow_nan=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            + b"\n"
+        )
+        path.write_bytes(content)
+        return path, hashlib.sha256(content).hexdigest()
+
+    scenario_ids = [row.scenario_id for row in manifests]
+    domain_payload = {
+        "llm_policy": {
+            "completion_cost_per_million_usd": 4.0,
+            "pricing_asset_name": "pricing",
+            "prompt_cost_per_million_usd": 2.0,
+            "required": True,
+        },
+        "scenario_ids": scenario_ids,
+    }
+    domain_path, domain_hash = write_source("domain.json", domain_payload)
+    record_path, record_hash = write_source(
+        "execution-record.json",
+        {
+            "format_version": "attackweaver.execution-record.test-v1",
+            "run_id": "run-2026",
+            "spec_sha256": _sha256("specification"),
+        },
+    )
+    trace_path, trace_hash = write_source(
+        "execution-trace.json", {"artifact": "typed producer trace"}
+    )
+    provenance_sources = [
+        {
+            "file_sha256": domain_hash,
+            "path": str(domain_path),
+            "role": "domain",
+        },
+        {
+            "file_sha256": record_hash,
+            "path": str(record_path),
+            "role": "execution_record",
+        },
+        {
+            "file_sha256": trace_hash,
+            "path": str(trace_path),
+            "role": "execution_trace",
+        },
+    ]
+    for index, (ground_truth, prediction) in enumerate(artifacts):
+        truth_path, truth_hash = write_source(
+            f"ground-truth-{index:02d}.json", ground_truth.to_dict()
+        )
+        prediction_path, prediction_hash = write_source(
+            f"prediction-{index:02d}.json", prediction.to_dict()
+        )
+        provenance_sources.extend(
+            (
+                {
+                    "file_sha256": truth_hash,
+                    "path": str(truth_path),
+                    "role": f"ground_truth:truth-{index:02d}",
+                },
+                {
+                    "file_sha256": prediction_hash,
+                    "path": str(prediction_path),
+                    "role": f"prediction:{prediction.scenario_id}",
+                },
+            )
+        )
+    provenance = {
+        "manifest_file_sha256": _sha256("producer-manifest-file"),
+        "manifest_sha256": _sha256("producer-manifest"),
+        "sources": tuple(
+            sorted(
+                provenance_sources,
+                key=lambda row: (row["role"], row["path"], row["file_sha256"]),
+            )
+        ),
+    }
+    monkeypatch.setattr(
+        "attackweaver.cli.verify_producer_provenance", lambda evidence: provenance
+    )
+    evidence_payload = {
+        "evaluation_domain": domain_payload,
+        "format_version": "attackweaver-experiment-evidence-v3",
+        "observations": {
+            "llm_calls": [
+                {
+                    "call_id": "call-1",
+                    "completion_tokens": 800,
+                    "prompt_tokens": 1600,
+                    "usage_source_sha256": _sha256("usage-source-1"),
+                },
+                {
+                    "call_id": "call-2",
+                    "completion_tokens": 500,
+                    "prompt_tokens": 1000,
+                    "usage_source_sha256": _sha256("usage-source-2"),
+                },
+            ],
+            "stage_resources": {
+                "end_to_end": {
+                    "elapsed_seconds": 12.5,
+                    "gpu_available": False,
+                    "gpu_peak_allocated_bytes": None,
+                    "gpu_peak_nvidia_smi_bytes": None,
+                    "gpu_peak_reserved_bytes": None,
+                    "host_available": True,
+                    "host_peak_rss_bytes": 4096,
+                    "notices": [],
+                    "nvidia_smi_available": False,
+                }
+            },
+            "stage_seconds": {"end_to_end": 12.5},
+        },
+        "producer_provenance": {"test": True},
         "run_id": "run-2026",
         "seed": 2026,
-        "stage_seconds": {"end_to_end": 12.5},
-        "resources": {
-            "host_peak_rss_bytes": 4096,
-            "gpu_peak_allocated_bytes": None,
-            "gpu_peak_nvidia_smi_bytes": None,
-            "gpu_peak_reserved_bytes": None,
-        },
-        "llm_usage": {
-            "calls": 52,
-            "prompt_tokens": 2600,
-            "completion_tokens": 1300,
-            "total_tokens": 3900,
-            "estimated_cost_usd": 0.0,
-        },
-        "perturbation_manifest_sha256": None,
+        "spec_sha256": _sha256("specification"),
     }
-    measurements.write_text(json.dumps(measurement_payload), encoding="utf-8")
+    evidence_path, evidence_hash = write_source(
+        "execution-evidence.json", evidence_payload
+    )
     output = tmp_path / "measured-run.json"
 
     assert (
@@ -393,8 +506,8 @@ def test_aggregate_scenarios_command_materializes_measured_run(tmp_path, capsys)
                 "aggregate-scenarios",
                 "--evaluations",
                 str(evaluations),
-                "--measurements",
-                str(measurements),
+                "--execution-evidence",
+                str(evidence_path),
                 "--output",
                 str(output),
             ]
@@ -412,21 +525,55 @@ def test_aggregate_scenarios_command_materializes_measured_run(tmp_path, capsys)
         "fn": 0,
     }
     assert payload["run_record"]["derived_metrics"]["node.coverage"] == 1.0
+    assert payload["llm_usage"] == {
+        "calls": 2,
+        "completion_tokens": 1300,
+        "estimated_cost_usd": 0.0104,
+        "prompt_tokens": 2600,
+        "total_tokens": 3900,
+    }
+    assert payload["measurement_source_sha256"]["evaluation_file"] == hashlib.sha256(
+        evaluations.read_bytes()
+    ).hexdigest()
+    assert (
+        payload["measurement_source_sha256"]["execution_evidence_file"]
+        == evidence_hash
+    )
+    assert payload["measurement_source_sha256"]["producer_manifest"] == provenance[
+        "manifest_sha256"
+    ]
 
-    measurement_payload["llm_usage"]["total_tokens"] = 3901
-    measurements.write_text(json.dumps(measurement_payload), encoding="utf-8")
+    bad_ground_truth, bad_prediction = artifacts[0]
+    bad_prediction = PredictionArtifact(
+        scenario_id=bad_prediction.scenario_id,
+        dataset_id=bad_prediction.dataset_id,
+        ground_truth_sha256=bad_prediction.ground_truth_sha256,
+        dataset_sha256=bad_prediction.dataset_sha256,
+        source_sha256=bad_prediction.source_sha256,
+        matched_pair_ids=(),
+        reconstructed_node_ids=(),
+        reconstructed_event_ids=(),
+        hunt_manifest_sha256=bad_prediction.hunt_manifest_sha256,
+        checkpoint_sha256=bad_prediction.checkpoint_sha256,
+        config_sha256=bad_prediction.config_sha256,
+    )
+    bad_manifests = [
+        evaluate_scenario(bad_ground_truth, bad_prediction), *manifests[1:]
+    ]
+    bad_evaluations = tmp_path / "bad-evaluations.jsonl"
+    export_scenario_jsonl(bad_manifests, bad_evaluations)
     with pytest.raises(SystemExit) as exc_info:
         main(
             [
                 "aggregate-scenarios",
                 "--evaluations",
-                str(evaluations),
-                "--measurements",
-                str(measurements),
+                str(bad_evaluations),
+                "--execution-evidence",
+                str(evidence_path),
             ]
         )
     assert exc_info.value.code == 2
-    assert "total_tokens does not match" in capsys.readouterr().err
+    assert "differs from its producer-bound" in capsys.readouterr().err
 
 
 def test_graph_grounded_rq7_commands_write_applied_results(tmp_path, capsys) -> None:
@@ -494,12 +641,12 @@ def test_plan_paper_suite_command_atomically_writes_complete_matrix(
     assert raw.endswith("\n")
     assert "\n " not in raw
     payload = json.loads(raw)
-    assert payload["total_points"] == 1720
+    assert payload["total_points"] == 2220
     assert payload["counts_by_rq"] == {
         "RQ1": 240,
         "RQ2": 80,
         "RQ3": 75,
-        "RQ4": 500,
+        "RQ4": 1000,
         "RQ5": 150,
         "RQ6": 650,
         "RQ7": 25,

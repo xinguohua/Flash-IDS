@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/pricing_artifact.schema.json",
+  "title": "AttackWeaver content-addressed LLM pricing artifact",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "artifact_sha256",
+    "completion_cost_per_million_usd",
+    "currency",
+    "effective_at",
+    "format_version",
+    "model",
+    "prompt_cost_per_million_usd",
+    "provider",
+    "source_document_sha256",
+    "source_url"
+  ],
+  "properties": {
+    "artifact_sha256": {"$ref": "#/$defs/sha256"},
+    "completion_cost_per_million_usd": {"type": "number", "minimum": 0},
+    "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "effective_at": {"$ref": "#/$defs/text"},
+    "format_version": {"const": "attackweaver.pricing-artifact.v2"},
+    "model": {"$ref": "#/$defs/text"},
+    "prompt_cost_per_million_usd": {"type": "number", "minimum": 0},
+    "provider": {"$ref": "#/$defs/text"},
+    "source_document_sha256": {"$ref": "#/$defs/sha256"},
+    "source_url": {"type": "string", "pattern": "^https?://"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "minLength": 1}
+  }
+}

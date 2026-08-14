@@ -5,10 +5,12 @@ of caller input order: identifiers are ranked by a canonical SHA-256 score
 derived from the perturbation name, seed, and identifier.  Counts use decimal
 round-half-up, which is recorded in every manifest.
 
-Selection manifests can also be applied to real canonical graphs.  Benign
-camouflage only copies caller-supplied nodes and edges from a disjoint benign
-graph.  IOC dilution only removes selected edges that already exist in the
-supplied query graph.  Neither operation fabricates graph content.
+Selection manifests can also be applied to real canonical graphs.  The strict
+paper camouflage path derives a deterministic benign candidate cohort whose
+size equals the reviewed attack-edge population, requires every candidate to
+touch an attack node, and copies only observed benign edges absent from the
+parent graph.  IOC dilution only removes selected edges that already exist in
+the supplied query graph.  Neither operation fabricates graph content.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ from .query import (
 
 
 _SCHEMA_VERSION = "attackweaver.perturbation.v1"
-_GRAPH_SCHEMA_VERSION = "attackweaver.graph-perturbation.v1"
+_GRAPH_SCHEMA_VERSION = "attackweaver.graph-perturbation.v2"
 _ALLOWED_PERCENTAGES = {30, 50}
 _ACTIONS = {
     "benign_camouflage": "inject",
@@ -181,6 +183,134 @@ def graph_edge_identifiers(graph: CanonicalGraph) -> Tuple[str, ...]:
     return tuple(graph_edge_identifier_map(graph))
 
 
+def derive_attack_neighborhood_camouflage_pool(
+    provenance_graph: CanonicalGraph,
+    benign_graph: CanonicalGraph,
+    *,
+    attack_node_ids: Iterable[str],
+    reference_attack_edge_ids: Iterable[str],
+    seed: int,
+    eligible_edge_ids: Optional[Iterable[str]] = None,
+    community_by_node: Optional[Mapping[str, int]] = None,
+) -> Tuple[Tuple[str, ...], Tuple[str, ...]]:
+    """Return ``(all_candidates, reference_sized_cohort)`` for paper RQ7.
+
+    The percentage in the manuscript is relative to the number of original
+    attack-related edges, not to an arbitrary benign source pool.  We therefore
+    first restrict real benign edges to novel interactions incident to reviewed
+    attack nodes, then deterministically choose a cohort with exactly the same
+    cardinality as the reviewed attack-edge population.  Applying the existing
+    30/50-percent manifest to that cohort yields the stated injection count and
+    makes the paired conditions nested for a fixed seed.
+    """
+
+    if not isinstance(provenance_graph, CanonicalGraph):
+        raise TypeError("provenance_graph must be a CanonicalGraph")
+    if not isinstance(benign_graph, CanonicalGraph):
+        raise TypeError("benign_graph must be a CanonicalGraph")
+    _validate_seed(seed)
+    canonical_graph_dict(provenance_graph)
+    canonical_graph_dict(benign_graph)
+
+    attack_nodes = set(_normalize_identifiers(attack_node_ids))
+    parent_nodes = provenance_graph.node_map
+    unknown_attack_nodes = sorted(attack_nodes - set(parent_nodes))
+    if unknown_attack_nodes:
+        raise ValueError(
+            "reviewed attack nodes are absent from the provenance graph: "
+            + ", ".join(unknown_attack_nodes)
+        )
+
+    parent_edges = graph_edge_identifier_map(provenance_graph)
+    reference = _normalize_identifiers(reference_attack_edge_ids)
+    unknown_reference = sorted(set(reference) - set(parent_edges))
+    if unknown_reference:
+        raise ValueError(
+            "reviewed attack edges are absent from the provenance graph: "
+            + ", ".join(unknown_reference)
+        )
+    unrelated_reference = sorted(
+        identifier
+        for identifier in reference
+        if not attack_nodes.intersection(
+            (parent_edges[identifier].head, parent_edges[identifier].tail)
+        )
+    )
+    if unrelated_reference:
+        raise ValueError("reviewed attack edges must be incident to attack nodes")
+
+    if community_by_node is not None and not isinstance(community_by_node, Mapping):
+        raise TypeError("community_by_node must be a mapping or None")
+
+    source_edges = graph_edge_identifier_map(benign_graph)
+    if eligible_edge_ids is None:
+        candidates = tuple(
+            identifier
+            for identifier, edge in source_edges.items()
+            if identifier not in parent_edges
+            and attack_nodes.intersection((edge.head, edge.tail))
+        )
+        if not candidates:
+            raise ValueError(
+                "benign source has no novel edge incident to a reviewed attack node"
+            )
+    else:
+        candidates = _normalize_identifiers(eligible_edge_ids)
+        unknown = sorted(set(candidates) - set(source_edges))
+        if unknown:
+            raise ValueError(
+                "eligible benign edges are absent from the benign graph: "
+                + ", ".join(unknown)
+            )
+        duplicate_parent = sorted(set(candidates).intersection(parent_edges))
+        if duplicate_parent:
+            raise ValueError("eligible benign edges must be novel to the parent graph")
+        unrelated = sorted(
+            identifier
+            for identifier in candidates
+            if not attack_nodes.intersection(
+                (source_edges[identifier].head, source_edges[identifier].tail)
+            )
+        )
+        if unrelated:
+            raise ValueError(
+                "eligible benign edges must be incident to reviewed attack nodes"
+            )
+    source_nodes = benign_graph.node_map
+    for identifier in candidates:
+        edge = source_edges[identifier]
+        for node_id in (edge.head, edge.tail):
+            if node_id in parent_nodes and source_nodes[node_id] != parent_nodes[node_id]:
+                raise ValueError(
+                    "overlapping benign/provenance node identities have different "
+                    "canonical definitions"
+                )
+
+    if len(candidates) < len(reference):
+        raise ValueError(
+            "benign attack-neighborhood pool is smaller than the reviewed "
+            "attack-edge population"
+        )
+
+    def rank(identifier: str) -> Tuple[str, str]:
+        return (
+            _sha256_json(
+                {
+                    "schema_version": _SCHEMA_VERSION,
+                    "kind": "benign_camouflage_reference_cohort",
+                    "seed": seed,
+                    "identifier": identifier,
+                }
+            ),
+            identifier,
+        )
+
+    cohort = tuple(
+        sorted(sorted(candidates, key=rank)[: len(reference)])
+    )
+    return tuple(sorted(candidates)), cohort
+
+
 @dataclass(frozen=True)
 class PerturbationManifest:
     """Auditable selection of identifiers for one robustness condition."""
@@ -261,6 +391,49 @@ class PerturbationManifest:
         payload["manifest_sha256"] = self.manifest_sha256
         return payload
 
+    @classmethod
+    def from_dict(cls, payload: Mapping[str, Any]) -> "PerturbationManifest":
+        """Load and verify the complete signed selection manifest."""
+
+        expected = {
+            "action",
+            "count_rounding",
+            "kind",
+            "manifest_sha256",
+            "percentage",
+            "population_sha256",
+            "population_size",
+            "schema_version",
+            "selected_count",
+            "selected_ids",
+            "selection_algorithm",
+            "seed",
+        }
+        if not isinstance(payload, Mapping) or set(payload) != expected:
+            raise ValueError("invalid perturbation-manifest schema")
+        if payload["schema_version"] != _SCHEMA_VERSION:
+            raise ValueError("unsupported perturbation-manifest schema")
+        if payload["selection_algorithm"] != "sha256 canonical rank":
+            raise ValueError("unsupported perturbation selection algorithm")
+        selected = payload["selected_ids"]
+        if not isinstance(selected, list):
+            raise TypeError("perturbation selected_ids must be an array")
+        manifest = cls(
+            kind=payload["kind"],
+            action=payload["action"],
+            percentage=payload["percentage"],
+            seed=payload["seed"],
+            population_size=payload["population_size"],
+            selected_ids=tuple(selected),
+            population_sha256=payload["population_sha256"],
+            count_rounding=payload["count_rounding"],
+        )
+        if payload["selected_count"] != len(manifest.selected_ids):
+            raise ValueError("perturbation selected_count mismatch")
+        if payload["manifest_sha256"] != manifest.manifest_sha256:
+            raise ValueError("perturbation manifest_sha256 mismatch")
+        return manifest
+
 
 @dataclass(frozen=True)
 class GraphPerturbationResult:
@@ -274,6 +447,7 @@ class GraphPerturbationResult:
     actual_nodes_removed: int
     actual_edges_added: int
     actual_edges_removed: int
+    removed_node_ids: Tuple[str, ...] = ()
     source_graph_sha256: Optional[str] = None
     parent_artifact_sha256: Optional[str] = None
 
@@ -320,6 +494,18 @@ class GraphPerturbationResult:
             )
         object.__setattr__(self, "selected_edge_id_mapping", tuple(normalized_mapping))
 
+        removed_nodes = tuple(self.removed_node_ids)
+        if any(
+            not isinstance(node_id, str) or not node_id.strip()
+            for node_id in removed_nodes
+        ):
+            raise ValueError("removed_node_ids must contain non-empty text")
+        if removed_nodes != tuple(sorted(removed_nodes)) or len(removed_nodes) != len(
+            set(removed_nodes)
+        ):
+            raise ValueError("removed_node_ids must be a sorted unique tuple")
+        object.__setattr__(self, "removed_node_ids", removed_nodes)
+
         count_fields = (
             "actual_nodes_added",
             "actual_nodes_removed",
@@ -342,6 +528,7 @@ class GraphPerturbationResult:
                 self.actual_edges_added != selected_count
                 or self.actual_edges_removed != 0
                 or self.actual_nodes_removed != 0
+                or removed_nodes
             ):
                 raise ValueError("benign camouflage actual counts are inconsistent")
             if any(identifier not in result_edge_ids for identifier in identifiers):
@@ -359,11 +546,33 @@ class GraphPerturbationResult:
                 self.actual_edges_removed != selected_count
                 or self.actual_edges_added != 0
                 or self.actual_nodes_added != 0
-                or self.actual_nodes_removed != 0
+                or self.actual_nodes_removed != len(removed_nodes)
             ):
                 raise ValueError("IOC dilution actual counts are inconsistent")
             if any(identifier in result_edge_ids for identifier in identifiers):
                 raise ValueError("a selected IOC edge remains in result_graph")
+            result_node_ids = {node.id for node in self.result_graph.nodes}
+            incident_node_ids = {
+                endpoint
+                for edge in self.result_graph.edges
+                for endpoint in (edge.head, edge.tail)
+            }
+            selected_endpoint_ids = {
+                endpoint
+                for _, edge in normalized_mapping
+                for endpoint in (edge.head, edge.tail)
+            }
+            if result_node_ids != incident_node_ids:
+                raise ValueError(
+                    "IOC dilution result_graph must prune every isolated node"
+                )
+            if set(removed_nodes).intersection(result_node_ids) or set(
+                removed_nodes
+            ) != selected_endpoint_ids - result_node_ids:
+                raise ValueError(
+                    "removed_node_ids do not exactly identify selected-edge-isolated "
+                    "nodes"
+                )
 
     @property
     def result_graph_sha256(self) -> str:
@@ -391,6 +600,7 @@ class GraphPerturbationResult:
             "actual_nodes_removed": self.actual_nodes_removed,
             "actual_edges_added": self.actual_edges_added,
             "actual_edges_removed": self.actual_edges_removed,
+            "removed_node_ids": list(self.removed_node_ids),
             "selected_edge_id_mapping": {
                 identifier: _edge_dict(edge)
                 for identifier, edge in self.selected_edge_id_mapping
@@ -406,6 +616,81 @@ class GraphPerturbationResult:
         payload = self._unsigned_dict()
         payload["application_sha256"] = self.application_sha256
         return payload
+
+    @classmethod
+    def from_dict(cls, payload: Mapping[str, Any]) -> "GraphPerturbationResult":
+        """Load a graph application without trusting any supplied digest."""
+
+        expected = {
+            "actual_edges_added",
+            "actual_edges_removed",
+            "actual_nodes_added",
+            "actual_nodes_removed",
+            "application_sha256",
+            "manifest",
+            "parent_artifact_sha256",
+            "parent_graph_sha256",
+            "result_graph",
+            "result_graph_sha256",
+            "removed_node_ids",
+            "schema_version",
+            "selected_edge_id_mapping",
+            "source_graph_sha256",
+        }
+        if not isinstance(payload, Mapping) or set(payload) != expected:
+            raise ValueError("invalid graph-perturbation schema")
+        if payload["schema_version"] != _GRAPH_SCHEMA_VERSION:
+            raise ValueError("unsupported graph-perturbation schema")
+        raw_mapping = payload["selected_edge_id_mapping"]
+        if not isinstance(raw_mapping, Mapping):
+            raise TypeError("selected_edge_id_mapping must be an object")
+        if not isinstance(payload["removed_node_ids"], list) or any(
+            not isinstance(node_id, str) for node_id in payload["removed_node_ids"]
+        ):
+            raise TypeError("removed_node_ids must be an array of strings")
+
+        def edge_from_dict(value: object) -> CanonicalEdge:
+            if not isinstance(value, Mapping) or set(value) != {
+                "count",
+                "first_timestamp",
+                "head",
+                "last_timestamp",
+                "relation",
+                "tail",
+            }:
+                raise ValueError("selected edge mapping has an invalid edge schema")
+            return CanonicalEdge(
+                head=value["head"],
+                relation=value["relation"],
+                tail=value["tail"],
+                count=value["count"],
+                first_timestamp=value["first_timestamp"],
+                last_timestamp=value["last_timestamp"],
+            )
+
+        from .query import canonical_graph_from_dict
+
+        result = cls(
+            manifest=PerturbationManifest.from_dict(payload["manifest"]),
+            result_graph=canonical_graph_from_dict(payload["result_graph"]),
+            parent_graph_sha256=payload["parent_graph_sha256"],
+            source_graph_sha256=payload["source_graph_sha256"],
+            parent_artifact_sha256=payload["parent_artifact_sha256"],
+            selected_edge_id_mapping=tuple(
+                (identifier, edge_from_dict(edge))
+                for identifier, edge in raw_mapping.items()
+            ),
+            actual_nodes_added=payload["actual_nodes_added"],
+            actual_nodes_removed=payload["actual_nodes_removed"],
+            actual_edges_added=payload["actual_edges_added"],
+            actual_edges_removed=payload["actual_edges_removed"],
+            removed_node_ids=tuple(payload["removed_node_ids"]),
+        )
+        if payload["result_graph_sha256"] != result.result_graph_sha256:
+            raise ValueError("graph perturbation result_graph_sha256 mismatch")
+        if payload["application_sha256"] != result.application_sha256:
+            raise ValueError("graph perturbation application_sha256 mismatch")
+        return result
 
 
 def build_manifest(
@@ -470,8 +755,16 @@ def ioc_dilution_manifest(
 ) -> PerturbationManifest:
     """Select the IOC observations masked by dilution."""
 
+    population = tuple(eligible_ioc_ids)
+    population_size = len(_normalize_identifiers(population))
+    count_30 = _selected_count(population_size, 30)
+    count_50 = _selected_count(population_size, 50)
+    if count_30 == 0 or count_30 >= count_50:
+        raise ValueError(
+            "IOC population is too small for non-empty nested 30%/50% conditions"
+        )
     return build_manifest(
-        "ioc_dilution", eligible_ioc_ids, percentage=percentage, seed=seed
+        "ioc_dilution", population, percentage=percentage, seed=seed
     )
 
 
@@ -493,10 +786,15 @@ def standard_ioc_dilution_manifests(
     """Return the paired 30% and 50% IOC-dilution conditions."""
 
     population = tuple(eligible_ioc_ids)
-    return (
+    manifests = (
         ioc_dilution_manifest(population, percentage=30, seed=seed),
         ioc_dilution_manifest(population, percentage=50, seed=seed),
     )
+    if not set(manifests[0].selected_ids) < set(manifests[1].selected_ids):
+        raise ValueError(
+            "IOC 30% selection must be a strict proper subset of the 50% selection"
+        )
+    return manifests
 
 
 def verify_manifest(manifest: PerturbationManifest, identifiers: Iterable[str]) -> bool:
@@ -547,15 +845,19 @@ def apply_benign_camouflage(
     manifest: PerturbationManifest,
     *,
     eligible_edge_ids: Optional[Iterable[str]] = None,
+    attack_node_ids: Optional[Iterable[str]] = None,
+    reference_attack_edge_ids: Optional[Iterable[str]] = None,
 ) -> GraphPerturbationResult:
-    """Merge selected *real* benign edges into a disjoint provenance graph.
+    """Merge selected *real* benign edges into a provenance graph.
 
-    Entity identity is defined by canonical node ID and relation identity by a
-    canonical edge triple.  The complete benign source graph must be disjoint
-    from the provenance graph in both identities.  Relation vocabulary (for
-    example ``READ``) may be shared because a label is not an edge instance.
-    Only endpoint nodes of selected source edges are copied; no connectors or
-    placeholder graph values are synthesized.
+    When ``attack_node_ids`` and ``reference_attack_edge_ids`` are supplied,
+    this is the strict paper path: the manifest population must be the
+    deterministic reference-sized cohort returned by
+    :func:`derive_attack_neighborhood_camouflage_pool`.  Overlapping nodes are
+    then required (and permitted) only when their full canonical definitions
+    agree, so copied observed benign edges can actually alter attack
+    neighborhoods.  Without those two arguments the legacy generic graph API
+    retains its disjoint-source contract.
     """
 
     if not isinstance(provenance_graph, CanonicalGraph):
@@ -565,17 +867,40 @@ def apply_benign_camouflage(
     canonical_graph_dict(provenance_graph)
     canonical_graph_dict(benign_graph)
 
-    provenance_node_ids = {node.id for node in provenance_graph.nodes}
-    benign_node_ids = {node.id for node in benign_graph.nodes}
-    node_overlap = sorted(provenance_node_ids & benign_node_ids)
-    if node_overlap:
+    strict_neighborhood = attack_node_ids is not None or reference_attack_edge_ids is not None
+    if (attack_node_ids is None) != (reference_attack_edge_ids is None):
+        raise ValueError(
+            "attack_node_ids and reference_attack_edge_ids must be supplied together"
+        )
+    provenance_node_map = provenance_graph.node_map
+    benign_node_map = benign_graph.node_map
+    node_overlap = sorted(set(provenance_node_map).intersection(benign_node_map))
+    if not strict_neighborhood and node_overlap:
         raise ValueError(
             "benign graph entity IDs must be disjoint from provenance graph: "
             + ", ".join(node_overlap)
         )
+    if strict_neighborhood:
+        assert attack_node_ids is not None
+        assert reference_attack_edge_ids is not None
+        attack_nodes = tuple(attack_node_ids)
+        reference_edges = tuple(reference_attack_edge_ids)
+        _, expected_population = derive_attack_neighborhood_camouflage_pool(
+            provenance_graph,
+            benign_graph,
+            attack_node_ids=attack_nodes,
+            reference_attack_edge_ids=reference_edges,
+            seed=manifest.seed,
+            eligible_edge_ids=eligible_edge_ids,
+        )
+        if manifest.population_size != len(reference_edges):
+            raise ValueError(
+                "camouflage manifest population must equal the attack-edge population"
+            )
+        eligible_edge_ids = expected_population
     provenance_edge_ids = set(graph_edge_identifiers(provenance_graph))
     benign_edge_ids = set(graph_edge_identifiers(benign_graph))
-    if provenance_edge_ids & benign_edge_ids:
+    if not strict_neighborhood and provenance_edge_ids & benign_edge_ids:
         raise ValueError("benign graph relation triples must be disjoint")
 
     benign_edge_map, population = _manifest_edge_population(
@@ -589,8 +914,11 @@ def apply_benign_camouflage(
     selected_node_ids = {
         endpoint for _, edge in selected_mapping for endpoint in (edge.head, edge.tail)
     }
-    benign_node_map = benign_graph.node_map
-    selected_nodes = tuple(benign_node_map[node_id] for node_id in selected_node_ids)
+    selected_nodes = tuple(
+        benign_node_map[node_id]
+        for node_id in selected_node_ids
+        if node_id not in provenance_node_map
+    )
     selected_edges = tuple(edge for _, edge in selected_mapping)
     result_graph = CanonicalGraph(
         nodes=tuple(
@@ -631,8 +959,8 @@ def apply_ioc_dilution(
     A ``QueryGraphArtifact`` remains immutable: its graph and three expert
     attestations are treated as the parent evidence.  The returned result is a
     new graph-level artifact linked by both parent graph and parent artifact
-    hashes.  Nodes are preserved because dilution is defined strictly as edge
-    masking.
+    hashes.  After masking, nodes with no remaining incident evidence are
+    pruned and their exact identifiers are signed in the result.
     """
 
     if isinstance(query_source, QueryGraphArtifact):
@@ -644,24 +972,55 @@ def apply_ioc_dilution(
     else:
         raise TypeError("query_source must be a QueryGraphArtifact or CanonicalGraph")
     canonical_graph_dict(parent_graph)
+    parent_incident_node_ids = {
+        endpoint
+        for edge in parent_graph.edges
+        for endpoint in (edge.head, edge.tail)
+    }
+    if parent_incident_node_ids != {node.id for node in parent_graph.nodes}:
+        raise ValueError(
+            "IOC dilution parent query must not contain pre-existing isolated nodes"
+        )
     edge_map, population = _manifest_edge_population(parent_graph, eligible_edge_ids)
     _require_application_manifest(manifest, "ioc_dilution", population)
     selected_mapping = tuple(
         (identifier, edge_map[identifier]) for identifier in manifest.selected_ids
     )
     selected_ids = set(manifest.selected_ids)
+    remaining_edges = tuple(
+        sorted(
+            (
+                edge
+                for identifier, edge in edge_map.items()
+                if identifier not in selected_ids
+            ),
+            key=lambda edge: (edge.head, edge.relation, edge.tail),
+        )
+    )
+    remaining_node_ids = {
+        endpoint
+        for edge in remaining_edges
+        for endpoint in (edge.head, edge.tail)
+    }
+    removed_node_ids = tuple(
+        sorted(
+            node.id
+            for node in parent_graph.nodes
+            if node.id not in remaining_node_ids
+        )
+    )
     result_graph = CanonicalGraph(
-        nodes=tuple(sorted(parent_graph.nodes, key=lambda node: node.id)),
-        edges=tuple(
+        nodes=tuple(
             sorted(
                 (
-                    edge
-                    for identifier, edge in edge_map.items()
-                    if identifier not in selected_ids
+                    node
+                    for node in parent_graph.nodes
+                    if node.id in remaining_node_ids
                 ),
-                key=lambda edge: (edge.head, edge.relation, edge.tail),
+                key=lambda node: node.id,
             )
         ),
+        edges=remaining_edges,
     )
     return GraphPerturbationResult(
         manifest=manifest,
@@ -671,9 +1030,10 @@ def apply_ioc_dilution(
         parent_artifact_sha256=parent_artifact_sha256,
         selected_edge_id_mapping=selected_mapping,
         actual_nodes_added=0,
-        actual_nodes_removed=0,
+        actual_nodes_removed=len(removed_node_ids),
         actual_edges_added=0,
         actual_edges_removed=len(selected_mapping),
+        removed_node_ids=removed_node_ids,
     )
 
 
@@ -683,6 +1043,8 @@ def verify_graph_perturbation(
     *,
     benign_graph: Optional[CanonicalGraph] = None,
     eligible_edge_ids: Optional[Iterable[str]] = None,
+    attack_node_ids: Optional[Iterable[str]] = None,
+    reference_attack_edge_ids: Optional[Iterable[str]] = None,
 ) -> bool:
     """Reapply a graph perturbation and compare its complete signed payload."""
 
@@ -697,6 +1059,8 @@ def verify_graph_perturbation(
                 benign_graph,
                 result.manifest,
                 eligible_edge_ids=eligible_edge_ids,
+                attack_node_ids=attack_node_ids,
+                reference_attack_edge_ids=reference_attack_edge_ids,
             )
         else:
             if benign_graph is not None:

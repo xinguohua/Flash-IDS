@@ -15,9 +15,51 @@
     "spec_sha256": {
       "$ref": "#/$defs/sha256"
     },
+    "source_tree": {
+      "$ref": "#/$defs/source_tree"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
     "steps": {
       "type": "array",
       "minItems": 9,
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "required": ["id", "command", "outputs"],
+            "properties": {
+              "id": {"const": "train-five-seed-model-bundle"},
+              "command": {
+                "type": "array",
+                "allOf": [
+                  {"contains": {"const": "train-paper-seed-bundle"}},
+                  {"contains": {"const": "--query-bundle-manifest"}},
+                  {"contains": {"const": "--query-bundle-verification"}},
+                  {"contains": {"const": "--query-artifact-root"}},
+                  {"contains": {"const": "--device"}},
+                  {"contains": {"const": "cuda"}}
+                ]
+              },
+              "outputs": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": ["scope", "path", "kind"],
+                  "properties": {
+                    "scope": {"const": "workspace"},
+                    "path": {"const": "models/seeds"},
+                    "kind": {"const": "directory"}
+                  }
+                }
+              }
+            }
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      ],
       "items": {
         "$ref": "#/$defs/step"
       }
@@ -35,6 +77,251 @@
     "sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "source_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "bytes"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^(?:pyproject\\.toml|(?:attackweaver|scripts)/(?:[^/]+/)*[^/]+\\.py)$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "source_tree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format_version", "files", "source_tree_sha256"],
+      "properties": {
+        "format_version": {
+          "const": "attackweaver.reproduction-source-tree.v1"
+        },
+        "files": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "$ref": "#/$defs/source_file"
+          }
+        },
+        "source_tree_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "nullable_text": {
+      "oneOf": [
+        {"$ref": "#/$defs/nonempty"},
+        {"type": "null"}
+      ]
+    },
+    "python_version_info": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major", "minor", "micro", "releaselevel", "serial"],
+      "properties": {
+        "major": {"type": "integer", "minimum": 0},
+        "minor": {"type": "integer", "minimum": 0},
+        "micro": {"type": "integer", "minimum": 0},
+        "releaselevel": {"$ref": "#/$defs/nonempty"},
+        "serial": {"type": "integer", "minimum": 0}
+      }
+    },
+    "python_environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "compiler",
+        "executable",
+        "executable_resolved",
+        "executable_sha256",
+        "implementation",
+        "version",
+        "version_info"
+      ],
+      "properties": {
+        "compiler": {"$ref": "#/$defs/nonempty"},
+        "executable": {"$ref": "#/$defs/nonempty"},
+        "executable_resolved": {"$ref": "#/$defs/nonempty"},
+        "executable_sha256": {"$ref": "#/$defs/sha256"},
+        "implementation": {"$ref": "#/$defs/nonempty"},
+        "version": {"$ref": "#/$defs/nonempty"},
+        "version_info": {"$ref": "#/$defs/python_version_info"}
+      }
+    },
+    "platform_environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "byteorder",
+        "libc",
+        "libc_version",
+        "machine",
+        "release",
+        "system",
+        "version"
+      ],
+      "properties": {
+        "byteorder": {"enum": ["little", "big"]},
+        "libc": {"type": "string"},
+        "libc_version": {"type": "string"},
+        "machine": {"$ref": "#/$defs/nonempty"},
+        "release": {"$ref": "#/$defs/nonempty"},
+        "system": {"$ref": "#/$defs/nonempty"},
+        "version": {"$ref": "#/$defs/nonempty"}
+      }
+    },
+    "distribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "version": {"$ref": "#/$defs/nonempty"}
+      }
+    },
+    "torch_device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["compute_capability", "index", "name", "total_memory_bytes"],
+      "properties": {
+        "compute_capability": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+            {"type": "integer", "minimum": 0},
+            {"type": "integer", "minimum": 0}
+          ]
+        },
+        "index": {"type": "integer", "minimum": 0},
+        "name": {"$ref": "#/$defs/nonempty"},
+        "total_memory_bytes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "torch_environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cuda_available",
+        "cuda_compiled_version",
+        "cudnn_available",
+        "cudnn_version",
+        "device_count",
+        "devices",
+        "error_type",
+        "hip_compiled_version",
+        "mps_available",
+        "status",
+        "version"
+      ],
+      "properties": {
+        "cuda_available": {"type": "boolean"},
+        "cuda_compiled_version": {"$ref": "#/$defs/nullable_text"},
+        "cudnn_available": {"type": "boolean"},
+        "cudnn_version": {
+          "oneOf": [
+            {"type": "integer", "minimum": 0},
+            {"type": "null"}
+          ]
+        },
+        "device_count": {"type": "integer", "minimum": 0},
+        "devices": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/torch_device"}
+        },
+        "error_type": {"$ref": "#/$defs/nullable_text"},
+        "hip_compiled_version": {"$ref": "#/$defs/nullable_text"},
+        "mps_available": {"type": "boolean"},
+        "status": {"enum": ["available", "unavailable", "error"]},
+        "version": {"$ref": "#/$defs/nullable_text"}
+      }
+    },
+    "nvidia_gpu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["driver_version", "index", "memory_total_mib", "name", "uuid"],
+      "properties": {
+        "driver_version": {"$ref": "#/$defs/nonempty"},
+        "index": {"type": "integer", "minimum": 0},
+        "memory_total_mib": {"type": "integer", "minimum": 0},
+        "name": {"$ref": "#/$defs/nonempty"},
+        "uuid": {"$ref": "#/$defs/nonempty"}
+      }
+    },
+    "nvidia_smi_environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error_type",
+        "executable",
+        "executable_resolved",
+        "executable_sha256",
+        "gpus",
+        "returncode",
+        "status"
+      ],
+      "properties": {
+        "error_type": {"$ref": "#/$defs/nullable_text"},
+        "executable": {"$ref": "#/$defs/nullable_text"},
+        "executable_resolved": {"$ref": "#/$defs/nullable_text"},
+        "executable_sha256": {
+          "oneOf": [
+            {"$ref": "#/$defs/sha256"},
+            {"type": "null"}
+          ]
+        },
+        "gpus": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/nvidia_gpu"}
+        },
+        "returncode": {
+          "oneOf": [
+            {"type": "integer", "minimum": 0},
+            {"type": "null"}
+          ]
+        },
+        "status": {"enum": ["available", "unavailable", "error"]}
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format_version",
+        "python",
+        "platform",
+        "distributions",
+        "distributions_sha256",
+        "torch",
+        "nvidia_smi",
+        "snapshot_sha256"
+      ],
+      "properties": {
+        "format_version": {
+          "const": "attackweaver.environment-snapshot.v1"
+        },
+        "python": {"$ref": "#/$defs/python_environment"},
+        "platform": {"$ref": "#/$defs/platform_environment"},
+        "distributions": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/distribution"}
+        },
+        "distributions_sha256": {"$ref": "#/$defs/sha256"},
+        "torch": {"$ref": "#/$defs/torch_environment"},
+        "nvidia_smi": {"$ref": "#/$defs/nvidia_smi_environment"},
+        "snapshot_sha256": {"$ref": "#/$defs/sha256"}
+      }
     },
     "artifact": {
       "type": "object",

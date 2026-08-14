@@ -1,10 +1,21 @@
 import hashlib
+import json
 
 import pytest
 
+from attackweaver.community_pair_map import (
+    CommunityPairBinding,
+    CommunityPairMapArtifact,
+    partition_result_sha256,
+)
 from attackweaver.experiments import FiveRunPlan
 from attackweaver.hunt import CommunityHuntResult, HuntManifest, HuntResult
+from attackweaver.graph import CanonicalGraph, CanonicalNode, EntityType
+from attackweaver.pairs import GraphPairArtifact, GraphPairManifest
+from attackweaver.pair_training import PairSplitManifest
 from attackweaver.partition import PartitionResult
+from attackweaver.pipeline import canonical_graph_fingerprint
+from attackweaver.query import canonical_graph_sha256
 from attackweaver.reasoning import (
     CoverageDecision,
     PathStep,
@@ -170,8 +181,106 @@ def test_scenario_evaluation_rejects_source_mismatch_and_undeclared_domains():
         evaluate_scenario(no_domains, _prediction(no_domains, pair_ids=()))
 
 
-def test_prediction_from_hunt_binds_reasoning_ids_and_hashes():
+def test_prediction_from_hunt_binds_reasoning_ids_and_hashes(tmp_path):
     truth = _ground_truth()
+    query_graph = CanonicalGraph(
+        nodes=(CanonicalNode("query-0", EntityType.PROCESS, "query-0"),),
+        edges=(),
+    )
+    candidate_graphs = (
+        CanonicalGraph(
+            nodes=(CanonicalNode("attack-0", EntityType.PROCESS, "attack-0"),),
+            edges=(),
+        ),
+        CanonicalGraph(
+            nodes=(CanonicalNode("benign-0", EntityType.FILE, "benign-0"),),
+            edges=(),
+        ),
+    )
+    pair_rows = []
+    for index, (pair_id, label) in enumerate(
+        (("positive-0", True), ("negative-0", False))
+    ):
+        pair_rows.append(
+            GraphPairArtifact(
+                query_graph=query_graph,
+                candidate_graph=candidate_graphs[index],
+                manifest=GraphPairManifest(
+                    pair_id=pair_id,
+                    pair_kind="report_derived",
+                    label=label,
+                    query_source_id="query",
+                    query_source_sha256="d" * 64,
+                    candidate_source_id="dataset",
+                    candidate_source_sha256=truth.dataset_sha256,
+                    query_parent_graph_sha256=canonical_graph_sha256(query_graph),
+                    candidate_parent_graph_sha256="2" * 64,
+                    query_graph_sha256=canonical_graph_sha256(query_graph),
+                    candidate_graph_sha256=canonical_graph_sha256(
+                        candidate_graphs[index]
+                    ),
+                    query_config_sha256="3" * 64,
+                    candidate_config_sha256=_digest(f"candidate-{index}"),
+                    labeling_config_sha256="4" * 64,
+                    query_artifact_sha256="5" * 64,
+                    review_consensus_sha256="6" * 64,
+                    annotation_sha256=_digest(f"annotation-{index}"),
+                ),
+            )
+        )
+    dummy_query = CanonicalGraph(
+        nodes=(CanonicalNode("dummy-q", EntityType.PROCESS, "dummy-q"),),
+        edges=(),
+    )
+    dummy_candidate = CanonicalGraph(
+        nodes=(CanonicalNode("dummy-c", EntityType.FILE, "dummy-c"),),
+        edges=(),
+    )
+    dummy_pair = GraphPairArtifact(
+        query_graph=dummy_query,
+        candidate_graph=dummy_candidate,
+        manifest=GraphPairManifest(
+            pair_id="train-dummy",
+            pair_kind="benign_derived",
+            label=False,
+            query_source_id="dummy-query",
+            query_source_sha256=_digest("dummy-query-source"),
+            candidate_source_id="dummy-candidate",
+            candidate_source_sha256=_digest("dummy-candidate-source"),
+            query_parent_graph_sha256=_digest("dummy-query-parent"),
+            candidate_parent_graph_sha256=_digest("dummy-candidate-parent"),
+            query_graph_sha256=canonical_graph_sha256(dummy_query),
+            candidate_graph_sha256=canonical_graph_sha256(dummy_candidate),
+            query_config_sha256=_digest("dummy-query-config"),
+            candidate_config_sha256=_digest("dummy-candidate-config"),
+            labeling_config_sha256=_digest("dummy-label-config"),
+            query_artifact_sha256=None,
+            review_consensus_sha256=None,
+            annotation_sha256=None,
+        ),
+    )
+    graph_pairs_path = tmp_path / "pairs.jsonl"
+    graph_pairs_path.write_text(
+        "".join(
+            json.dumps(row.to_dict(), sort_keys=True, separators=(",", ":"))
+            + "\n"
+            for row in (dummy_pair, *pair_rows)
+        ),
+        encoding="utf-8",
+    )
+    graph_pair_file_sha = hashlib.sha256(graph_pairs_path.read_bytes()).hexdigest()
+    split = PairSplitManifest(
+        dataset_file_sha256=graph_pair_file_sha,
+        train_pair_sha256=(dummy_pair.pair_sha256,),
+        validation_pair_sha256=(),
+        test_pair_sha256=tuple(row.pair_sha256 for row in pair_rows),
+    )
+    pair_split_path = tmp_path / "split.json"
+    pair_split_path.write_text(
+        json.dumps(split.to_dict(), sort_keys=True, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
+    pair_split_file_sha = hashlib.sha256(pair_split_path.read_bytes()).hexdigest()
     path = ReasoningPath(
         anchor_id="attack-0",
         steps=(PathStep("event-0", "attack-0", "benign-0"),),
@@ -183,28 +292,38 @@ def test_prediction_from_hunt_binds_reasoning_ids_and_hashes():
         rounds=1,
     )
     manifest = HuntManifest(
-        query_fingerprint="1" * 64,
+        query_fingerprint=canonical_graph_fingerprint(query_graph),
         provenance_fingerprint="2" * 64,
         partition_config={"gamma": 1.0},
         matching_config={"threshold": 0.5},
         reasoning_config={"top_k": 7},
         embedding_config={"dimension": 8},
         simplification={"enabled": True},
-        asset_sha256={**truth.source_sha256, "matching_checkpoint": "4" * 64},
+        asset_sha256={
+            **truth.source_sha256,
+            "audit_events": truth.dataset_sha256,
+            "community_pair_map": "e" * 64,
+            "graph_pairs": graph_pair_file_sha,
+            "ground_truth": "c" * 64,
+            "pair_split": pair_split_file_sha,
+            "matching_checkpoint": "4" * 64,
+            "query_artifact": "d" * 64,
+        },
+    )
+    partition = PartitionResult(
+        communities=(frozenset({"attack-0"}), frozenset({"benign-0"})),
+        gamma=1.0,
+        seed=7,
+        weighted_edges=(),
     )
     result = HuntResult(
         manifest=manifest,
-        partition=PartitionResult(
-            communities=(frozenset({"attack-0", "benign-0"}),),
-            gamma=1.0,
-            seed=7,
-            weighted_edges=(),
-        ),
+        partition=partition,
         communities=(
             CommunityHuntResult(
                 community_id=0,
-                node_ids=("attack-0", "benign-0"),
-                graph_fingerprint="3" * 64,
+                node_ids=("attack-0",),
+                graph_fingerprint=canonical_graph_fingerprint(candidate_graphs[0]),
                 match_probability=0.9,
                 matched=True,
                 raw_event_ids=("event-0", "noise-0"),
@@ -216,11 +335,66 @@ def test_prediction_from_hunt_binds_reasoning_ids_and_hashes():
         attack_event_ids=("event-0",),
         observed_event_count=2,
     )
+    pair_map = CommunityPairMapArtifact(
+        scenario_id=truth.scenario_id,
+        dataset_id=truth.dataset_id,
+        binding_mode="exact",
+        source_sha256={
+            "audit_events": truth.dataset_sha256,
+            "graph_pairs": graph_pair_file_sha,
+            "ground_truth": "c" * 64,
+            "pair_split": pair_split_file_sha,
+            "query_artifact": "d" * 64,
+        },
+        query_artifact_sha256="5" * 64,
+        reviewed_query_graph_sha256=canonical_graph_sha256(query_graph),
+        query_graph_sha256=canonical_graph_sha256(query_graph),
+        query_fingerprint=canonical_graph_fingerprint(query_graph),
+        ground_truth_sha256=truth.artifact_sha256,
+        graph_pair_file_sha256=graph_pair_file_sha,
+        graph_build_config={},
+        simplification={"config": None, "enabled": True, "manifest": None},
+        partitioner_id="test",
+        partition_config={"gamma": 1.0},
+        perturbation=None,
+        parent_provenance_graph_sha256="2" * 64,
+        provenance_graph_sha256="2" * 64,
+        provenance_fingerprint="2" * 64,
+        partition_sha256=partition_result_sha256(partition),
+        bindings=(
+            CommunityPairBinding(
+                community_id=0,
+                node_ids=("attack-0",),
+                community_graph_sha256=canonical_graph_sha256(candidate_graphs[0]),
+                community_fingerprint=canonical_graph_fingerprint(candidate_graphs[0]),
+                ancestor_graph_sha256=canonical_graph_sha256(candidate_graphs[0]),
+                added_edge_ids=(),
+                pair_id="positive-0",
+                pair_sha256=pair_rows[0].pair_sha256,
+                label=True,
+                candidate_source_sha256=truth.dataset_sha256,
+            ),
+            CommunityPairBinding(
+                community_id=1,
+                node_ids=("benign-0",),
+                community_graph_sha256=canonical_graph_sha256(candidate_graphs[1]),
+                community_fingerprint=canonical_graph_fingerprint(candidate_graphs[1]),
+                ancestor_graph_sha256=canonical_graph_sha256(candidate_graphs[1]),
+                added_edge_ids=(),
+                pair_id="negative-0",
+                pair_sha256=pair_rows[1].pair_sha256,
+                label=False,
+                candidate_source_sha256=truth.dataset_sha256,
+            ),
+        ),
+    )
     prediction = prediction_from_hunt(
         result,
         truth,
         checkpoint_sha256="4" * 64,
-        pair_id_by_community={0: "positive-0"},
+        community_pair_map=pair_map,
+        graph_pairs_path=graph_pairs_path,
+        pair_split_path=pair_split_path,
     )
     assert prediction.matched_pair_ids == ("positive-0",)
     assert prediction.reconstructed_event_ids == ("event-0",)
@@ -255,7 +429,9 @@ def test_prediction_from_hunt_binds_reasoning_ids_and_hashes():
             bad_result,
             truth,
             checkpoint_sha256="4" * 64,
-            pair_id_by_community={0: "positive-0"},
+            community_pair_map=pair_map,
+            graph_pairs_path=graph_pairs_path,
+            pair_split_path=pair_split_path,
         )
 
 
@@ -292,6 +468,32 @@ def test_26_scenario_jsonl_macro_and_five_run_contract(tmp_path):
                 run_id=f"run-{seed}",
                 seed=seed,
                 scenarios=run_manifests,
+                measurement_source_sha256={
+                    "evaluation_file": _digest(
+                        f"evaluation-file-{run_index}"
+                    ),
+                    "execution_evidence_file": _digest(
+                        f"execution-evidence-file-{run_index}"
+                    ),
+                    "execution_record_file": _digest(
+                        f"execution-record-file-{run_index}"
+                    ),
+                    "execution_spec": _digest(
+                        f"execution-spec-{run_index}"
+                    ),
+                    "execution_trace_file": _digest(
+                        f"execution-trace-file-{run_index}"
+                    ),
+                    "observation_domain_file": _digest(
+                        f"observation-domain-file-{run_index}"
+                    ),
+                    "producer_manifest": _digest(
+                        f"producer-manifest-{run_index}"
+                    ),
+                    "producer_manifest_file": _digest(
+                        f"producer-manifest-file-{run_index}"
+                    ),
+                },
                 stage_seconds={"end_to_end": 10.0 + run_index},
                 host_peak_rss_bytes=1000 + run_index,
                 gpu_peak_allocated_bytes=None,

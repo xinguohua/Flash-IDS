@@ -1244,6 +1244,12 @@
           "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
         {
+          "scope": "workspace",
+          "path": "workflow-inputs/query",
+          "kind": "directory",
+          "sha256": "1616161616161616161616161616161616161616161616161616161616161616"
+        },
+        {
           "scope": "repository",
           "path": "configs/paper_scenarios.json",
           "kind": "file",
@@ -1253,7 +1259,7 @@
           "scope": "repository",
           "path": "attackweaver/query_bundle.py",
           "kind": "file",
-          "sha256": "ce4b9607cfc1f8cbad561ab78d2e53ff3e696936fd062e8047ed2ff493b736cb"
+          "sha256": "894768f4403ee822b66da23cbb210e6ad8d552dc44df77678072b2e721553d40"
         }
       ],
       "outputs": [
@@ -1361,9 +1367,10 @@
       "timeout_seconds": 86400
     },
     {
-      "id": "train-transe",
-      "stage": "train",
+      "id": "materialize-runtime-protocol",
+      "stage": "corpus-v2",
       "needs": [
+        "verify-complete-query-bundle",
         "materialize-paper-corpus-v2"
       ],
       "cwd": "repository",
@@ -1371,7 +1378,89 @@
         "{python}",
         "-m",
         "attackweaver.cli",
-        "train-transe",
+        "materialize-runtime-protocol",
+        "--corpus",
+        "{workspace_root}/corpus-v2/attackweaver_instruction_corpus_v2.jsonl",
+        "--corpus-provenance",
+        "{workspace_root}/corpus-v2/corpus_v2_provenance.jsonl",
+        "--review-annotations",
+        "{workspace_root}/workflow-inputs/corpus/runtime-protocol-review-annotations.jsonl",
+        "--reasoning-config",
+        "{repository_root}/configs/paper.json",
+        "--runtime-observations",
+        "{workspace_root}/workflow-inputs/corpus/runtime-observations.jsonl",
+        "--output",
+        "{workspace_root}/runtime-protocol/runtime-protocol.jsonl"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "corpus-v2",
+          "kind": "directory"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/corpus/runtime-protocol-review-annotations.jsonl",
+          "kind": "file",
+          "sha256": "1313131313131313131313131313131313131313131313131313131313131313"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/corpus/runtime-observations.jsonl",
+          "kind": "file",
+          "sha256": "1414141414141414141414141414141414141414141414141414141414141414"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/paper.json",
+          "kind": "file",
+          "sha256": "7e1aeaf722cda27f257912effad9b21bc57e96b538009dd6c72caa67c9974abc"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "runtime-protocol/runtime-protocol.jsonl",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "reviewed-runtime-protocol-inputs",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 2,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/corpus/runtime-protocol-review-annotations.jsonl",
+              "kind": "file",
+              "sha256": "1313131313131313131313131313131313131313131313131313131313131313"
+            },
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/corpus/runtime-observations.jsonl",
+              "kind": "file",
+              "sha256": "1414141414141414141414141414141414141414141414141414141414141414"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 86400
+    },
+    {
+      "id": "train-five-seed-model-bundle",
+      "stage": "train",
+      "needs": [
+        "materialize-paper-corpus-v2",
+        "materialize-runtime-protocol",
+        "verify-complete-query-bundle"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "train-paper-seed-bundle",
         "--graph",
         "{workspace_root}/graphs/e3-trace.graph.json",
         "--graph",
@@ -1388,12 +1477,46 @@
         "{workspace_root}/graphs/optc.graph.json",
         "--graph",
         "{workspace_root}/graphs/atlas.graph.json",
-        "--config",
+        "--query-bundle-manifest",
+        "{workspace_root}/workflow-inputs/query/query-review-bundle.json",
+        "--query-bundle-verification",
+        "{workspace_root}/queries/query-bundle-verification.json",
+        "--query-artifact-root",
+        "{workspace_root}/workflow-inputs/query",
+        "--repository-root",
+        "{repository_root}",
+        "--pairs",
+        "{workspace_root}/workflow-inputs/training/graph-pairs.jsonl",
+        "--split",
+        "{workspace_root}/workflow-inputs/training/pair-split.json",
+        "--transe-config",
         "{repository_root}/configs/paper.json",
-        "--output",
-        "{workspace_root}/models/transe.pt",
-        "--manifest",
-        "{workspace_root}/models/transe.manifest.json",
+        "--baseline-config",
+        "{repository_root}/configs/baselines/apt_cglp.json",
+        "--baseline-config",
+        "{repository_root}/configs/baselines/deephunter.json",
+        "--baseline-config",
+        "{repository_root}/configs/baselines/isonet_plus_plus.json",
+        "--baseline-config",
+        "{repository_root}/configs/baselines/poirot.json",
+        "--baseline-config",
+        "{repository_root}/configs/baselines/provg_searcher.json",
+        "--baseline-training-config",
+        "{repository_root}/configs/baselines/training.json",
+        "--report-embeddings",
+        "{workspace_root}/workflow-inputs/training/report-embeddings.json",
+        "--corpus",
+        "{workspace_root}/corpus-v2/attackweaver_instruction_corpus_v2.jsonl",
+        "--runtime-protocol",
+        "{workspace_root}/runtime-protocol/runtime-protocol.jsonl",
+        "--corpus-provenance",
+        "{workspace_root}/corpus-v2/corpus_v2_provenance.jsonl",
+        "--lora-config",
+        "{repository_root}/configs/lora_qwen2.5-14b.json",
+        "--evaluation-manifest",
+        "{workspace_root}/workflow-inputs/corpus/evaluation-manifest.json",
+        "--output-root",
+        "{workspace_root}/models/seeds",
         "--device",
         "cuda"
       ],
@@ -1444,63 +1567,14 @@
           "kind": "file"
         },
         {
-          "scope": "repository",
-          "path": "configs/paper.json",
-          "kind": "file",
-          "sha256": "79c863e3c8537b10e175d8440fd2321eb917613728965817bd753a266337b54c"
-        }
-      ],
-      "outputs": [
-        {
           "scope": "workspace",
-          "path": "models/transe.pt",
-          "kind": "file"
+          "path": "workflow-inputs/query",
+          "kind": "directory",
+          "sha256": "1616161616161616161616161616161616161616161616161616161616161616"
         },
         {
           "scope": "workspace",
-          "path": "models/transe.manifest.json",
-          "kind": "file"
-        }
-      ],
-      "timeout_seconds": 604800
-    },
-    {
-      "id": "train-matcher",
-      "stage": "train",
-      "needs": [
-        "materialize-paper-corpus-v2",
-        "train-transe"
-      ],
-      "cwd": "repository",
-      "command": [
-        "{python}",
-        "-m",
-        "attackweaver.cli",
-        "train-matcher",
-        "--pairs",
-        "{workspace_root}/workflow-inputs/training/graph-pairs.jsonl",
-        "--split",
-        "{workspace_root}/workflow-inputs/training/pair-split.json",
-        "--transe",
-        "{workspace_root}/models/transe.pt",
-        "--config",
-        "{repository_root}/configs/paper.json",
-        "--matcher-output",
-        "{workspace_root}/models/matcher.pt",
-        "--manifest",
-        "{workspace_root}/models/matcher.manifest.json",
-        "--device",
-        "cuda"
-      ],
-      "inputs": [
-        {
-          "scope": "workspace",
-          "path": "corpus-v2",
-          "kind": "directory"
-        },
-        {
-          "scope": "workspace",
-          "path": "models/transe.pt",
+          "path": "queries/query-bundle-verification.json",
           "kind": "file"
         },
         {
@@ -1516,52 +1590,10 @@
           "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
         },
         {
-          "scope": "repository",
-          "path": "configs/paper.json",
+          "scope": "workspace",
+          "path": "workflow-inputs/training/report-embeddings.json",
           "kind": "file",
-          "sha256": "79c863e3c8537b10e175d8440fd2321eb917613728965817bd753a266337b54c"
-        }
-      ],
-      "outputs": [
-        {
-          "scope": "workspace",
-          "path": "models/matcher.pt",
-          "kind": "file"
-        },
-        {
-          "scope": "workspace",
-          "path": "models/matcher.manifest.json",
-          "kind": "file"
-        }
-      ],
-      "timeout_seconds": 1209600
-    },
-    {
-      "id": "train-qwen-lora",
-      "stage": "train",
-      "needs": [
-        "materialize-paper-corpus-v2"
-      ],
-      "cwd": "repository",
-      "command": [
-        "{python}",
-        "-m",
-        "attackweaver.cli",
-        "train-lora",
-        "--corpus",
-        "{workspace_root}/corpus-v2/attackweaver_instruction_corpus_v2.jsonl",
-        "--config",
-        "{repository_root}/configs/lora_qwen2.5-14b.json",
-        "--evaluation-manifest",
-        "{workspace_root}/workflow-inputs/corpus/evaluation-manifest.json",
-        "--output-dir",
-        "{workspace_root}/models/qwen-lora"
-      ],
-      "inputs": [
-        {
-          "scope": "workspace",
-          "path": "corpus-v2",
-          "kind": "directory"
+          "sha256": "1515151515151515151515151515151515151515151515151515151515151515"
         },
         {
           "scope": "workspace",
@@ -1570,28 +1602,73 @@
           "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
         },
         {
+          "scope": "workspace",
+          "path": "runtime-protocol/runtime-protocol.jsonl",
+          "kind": "file"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/paper.json",
+          "kind": "file",
+          "sha256": "7e1aeaf722cda27f257912effad9b21bc57e96b538009dd6c72caa67c9974abc"
+        },
+        {
           "scope": "repository",
           "path": "configs/lora_qwen2.5-14b.json",
           "kind": "file",
           "sha256": "3bd4f0d32869594e5e27a8dfbd19c8abb7b516b6efe48bf20b9e5a429716ad13"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/baselines/apt_cglp.json",
+          "kind": "file",
+          "sha256": "924650f5f74dc776c418db52afed9b726bbde2c0d1508a48b6f266e44c56ec5c"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/baselines/deephunter.json",
+          "kind": "file",
+          "sha256": "f7f7e49fdf66573e595f2676a75a0b409b1ccf0a7696d58a1fedebf3df6e49c5"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/baselines/isonet_plus_plus.json",
+          "kind": "file",
+          "sha256": "d8e5160b809a6cdc6eabd9bb5f7b1cff87ccb98e2e5bd429c9a7bacfc29348be"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/baselines/poirot.json",
+          "kind": "file",
+          "sha256": "f8e1911ec09bf9ba74a196742ff54420bde9af5b72cde28adb03202123963b82"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/baselines/provg_searcher.json",
+          "kind": "file",
+          "sha256": "a2395f35320df252f0bfc4941d01e30e25127f6793b6bc45e13c5bad54de6b4a"
+        },
+        {
+          "scope": "repository",
+          "path": "configs/baselines/training.json",
+          "kind": "file",
+          "sha256": "ab9d7c0d56a32c0481f0107f94df837cffd10ad6b0fbbd225fc3a628232018e3"
         }
       ],
       "outputs": [
         {
           "scope": "workspace",
-          "path": "models/qwen-lora",
+          "path": "models/seeds",
           "kind": "directory"
         }
       ],
-      "timeout_seconds": 1209600
+      "timeout_seconds": 2592000
     },
     {
       "id": "plan-paper-suite",
       "stage": "suite",
       "needs": [
-        "train-transe",
-        "train-matcher",
-        "train-qwen-lora"
+        "train-five-seed-model-bundle"
       ],
       "cwd": "repository",
       "command": [
@@ -1607,17 +1684,7 @@
       "inputs": [
         {
           "scope": "workspace",
-          "path": "models/transe.pt",
-          "kind": "file"
-        },
-        {
-          "scope": "workspace",
-          "path": "models/matcher.pt",
-          "kind": "file"
-        },
-        {
-          "scope": "workspace",
-          "path": "models/qwen-lora",
+          "path": "models/seeds",
           "kind": "directory"
         }
       ],
@@ -1631,13 +1698,154 @@
       "timeout_seconds": 300
     },
     {
+      "id": "seal-paper-point-asset-catalog",
+      "stage": "suite",
+      "needs": [
+        "train-five-seed-model-bundle",
+        "plan-paper-suite"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "seal-paper-point-asset-catalog",
+        "--plan",
+        "{workspace_root}/suite/paper-suite-plan.json",
+        "--layout",
+        "{workspace_root}/workflow-inputs/evaluation/paper-point-asset-layout.json",
+        "--asset-root",
+        "{workspace_root}",
+        "--model-seed-bundle-manifest",
+        "{workspace_root}/models/seeds/bundle-manifest.json",
+        "--output",
+        "{workspace_root}/suite/paper-point-asset-catalog.json"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "suite/paper-suite-plan.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "models/seeds",
+          "kind": "directory"
+        },
+        {
+          "scope": "workspace",
+          "path": "workflow-inputs/evaluation/paper-point-asset-layout.json",
+          "kind": "file",
+          "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "suite/paper-point-asset-catalog.json",
+          "kind": "file"
+        }
+      ],
+      "gates": [
+        {
+          "gate_id": "paper-point-asset-layout",
+          "gate_type": "external-data",
+          "minimum_distinct_sha256": 1,
+          "artifacts": [
+            {
+              "scope": "workspace",
+              "path": "workflow-inputs/evaluation/paper-point-asset-layout.json",
+              "kind": "file",
+              "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+            }
+          ]
+        }
+      ],
+      "timeout_seconds": 2592000
+    },
+    {
+      "id": "materialize-paper-point-recipes",
+      "stage": "suite",
+      "needs": [
+        "train-five-seed-model-bundle",
+        "plan-paper-suite",
+        "seal-paper-point-asset-catalog"
+      ],
+      "cwd": "repository",
+      "command": [
+        "{python}",
+        "-m",
+        "attackweaver.cli",
+        "materialize-paper-point-recipes",
+        "--plan",
+        "{workspace_root}/suite/paper-suite-plan.json",
+        "--catalog",
+        "{workspace_root}/suite/paper-point-asset-catalog.json",
+        "--repository-root",
+        "{repository_root}",
+        "--asset-root",
+        "{workspace_root}",
+        "--output-dir",
+        "{workspace_root}/suite/paper-point-recipes"
+      ],
+      "inputs": [
+        {
+          "scope": "workspace",
+          "path": "suite/paper-suite-plan.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "suite/paper-point-asset-catalog.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "models/seeds",
+          "kind": "directory"
+        }
+      ],
+      "outputs": [
+        {
+          "scope": "workspace",
+          "path": "suite/paper-point-recipes/recipes",
+          "kind": "directory"
+        },
+        {
+          "scope": "workspace",
+          "path": "suite/paper-point-recipes/recipe-index.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "suite/paper-point-recipes/paper-cell-routing.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "suite/paper-point-recipes/paper-cell-assets.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "suite/paper-point-recipes/repository-source-tree.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "suite/paper-point-recipes/bundle-manifest.json",
+          "kind": "file"
+        }
+      ],
+      "timeout_seconds": 2592000
+    },
+    {
       "id": "run-complete-paper-suite",
       "stage": "suite",
       "needs": [
-        "train-transe",
-        "train-matcher",
-        "train-qwen-lora",
-        "plan-paper-suite"
+        "train-five-seed-model-bundle",
+        "plan-paper-suite",
+        "materialize-paper-point-recipes"
       ],
       "cwd": "repository",
       "command": [
@@ -1654,9 +1862,9 @@
         "--evaluator-arg=-m",
         "--evaluator-arg=attackweaver.paper_cell_evaluator",
         "--evaluator-arg=--routing",
-        "--evaluator-arg={workspace_root}/workflow-inputs/evaluation/paper-cell-routing.json",
+        "--evaluator-arg={workspace_root}/suite/paper-point-recipes/paper-cell-routing.json",
         "--evaluator-arg=--assets",
-        "--evaluator-arg={workspace_root}/workflow-inputs/evaluation/paper-cell-assets.json",
+        "--evaluator-arg={workspace_root}/suite/paper-point-recipes/paper-cell-assets.json",
         "--evaluator-arg=--repository-root",
         "--evaluator-arg={repository_root}",
         "--evaluator-arg=--asset-root",
@@ -1676,36 +1884,34 @@
         },
         {
           "scope": "workspace",
-          "path": "models/transe.pt",
-          "kind": "file"
-        },
-        {
-          "scope": "workspace",
-          "path": "models/matcher.pt",
-          "kind": "file"
-        },
-        {
-          "scope": "workspace",
-          "path": "models/qwen-lora",
+          "path": "models/seeds",
           "kind": "directory"
         },
         {
           "scope": "workspace",
-          "path": "workflow-inputs/evaluation/paper-cell-routing.json",
-          "kind": "file",
-          "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+          "path": "suite/paper-point-recipes/recipes",
+          "kind": "directory"
         },
         {
           "scope": "workspace",
-          "path": "workflow-inputs/evaluation/paper-cell-assets.json",
-          "kind": "file",
-          "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+          "path": "suite/paper-point-recipes/paper-cell-routing.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "suite/paper-point-recipes/paper-cell-assets.json",
+          "kind": "file"
+        },
+        {
+          "scope": "workspace",
+          "path": "suite/paper-point-recipes/repository-source-tree.json",
+          "kind": "file"
         },
         {
           "scope": "repository",
           "path": "attackweaver/paper_cell_evaluator.py",
           "kind": "file",
-          "sha256": "2d38e7befd3a2fd92e09bb3ca63dfee313820237f0163692f846ad45b616cc1c"
+          "sha256": "b3a4a98174630772d71fd7300a6ea87db125d97734b60c4b5bd3322c2b294d27"
         }
       ],
       "outputs": [
@@ -1718,27 +1924,6 @@
           "scope": "workspace",
           "path": "suite/paper-suite-long.json",
           "kind": "file"
-        }
-      ],
-      "gates": [
-        {
-          "gate_id": "measured-paper-cell-assets",
-          "gate_type": "external-data",
-          "minimum_distinct_sha256": 2,
-          "artifacts": [
-            {
-              "scope": "workspace",
-              "path": "workflow-inputs/evaluation/paper-cell-routing.json",
-              "kind": "file",
-              "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
-            },
-            {
-              "scope": "workspace",
-              "path": "workflow-inputs/evaluation/paper-cell-assets.json",
-              "kind": "file",
-              "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
-            }
-          ]
         }
       ],
       "timeout_seconds": 2592000
@@ -1769,7 +1954,7 @@
           "scope": "repository",
           "path": "scripts/aggregate_paper_suite.py",
           "kind": "file",
-          "sha256": "8a949381fa592b49297cf91e3fda34f640e6bb8b45bbed1ecf129232c55b42b5"
+          "sha256": "e84e94b791f272ec38463c3f9abbfd15ee13c78a844546988ff26ddae0b22eb7"
         }
       ],
       "outputs": [
@@ -1798,6 +1983,10 @@
         "{workspace_root}/suite/paper-suite-ledger.json",
         "--records",
         "{workspace_root}/suite/paper-suite-long.json",
+        "--plan",
+        "{workspace_root}/suite/paper-suite-plan.json",
+        "--repository-root",
+        "{repository_root}",
         "--output-dir",
         "{workspace_root}/export/paper-reproduction-bundle"
       ],
@@ -1818,10 +2007,15 @@
           "kind": "file"
         },
         {
+          "scope": "workspace",
+          "path": "suite/paper-suite-plan.json",
+          "kind": "file"
+        },
+        {
           "scope": "repository",
           "path": "scripts/aggregate_paper_suite.py",
           "kind": "file",
-          "sha256": "8a949381fa592b49297cf91e3fda34f640e6bb8b45bbed1ecf129232c55b42b5"
+          "sha256": "e84e94b791f272ec38463c3f9abbfd15ee13c78a844546988ff26ddae0b22eb7"
         }
       ],
       "outputs": [

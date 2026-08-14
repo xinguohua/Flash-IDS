@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attackweaver.dev/schemas/reviewed_edge_annotation.schema.json",
+  "title": "Three-reviewer RQ2 edge annotation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "annotation_id",
+    "artifact_sha256",
+    "candidate_graph_sha256",
+    "consensus_sha256",
+    "format_version",
+    "pair_id",
+    "pair_sha256",
+    "protocol_sha256",
+    "reviews"
+  ],
+  "properties": {
+    "annotation_id": {"type": "string", "minLength": 1},
+    "artifact_sha256": {"$ref": "#/$defs/sha256"},
+    "candidate_graph_sha256": {"$ref": "#/$defs/sha256"},
+    "consensus_sha256": {"$ref": "#/$defs/sha256"},
+    "format_version": {"const": "attackweaver.reviewed-edge-annotation.v1"},
+    "pair_id": {"type": "string", "minLength": 1},
+    "pair_sha256": {"$ref": "#/$defs/sha256"},
+    "protocol_sha256": {"$ref": "#/$defs/sha256"},
+    "reviews": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["review", "review_file_sha256"],
+        "properties": {
+          "review": {"$ref": "independent_edge_review.schema.json"},
+          "review_file_sha256": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

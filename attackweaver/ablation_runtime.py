@@ -43,7 +43,13 @@ from .partition import (
     process_process_weight,
     process_resource_weight,
 )
-from .pipeline import GroundedReasoningInputs, execute_reasoning
+from .pipeline import (
+    BoundMatchingOutput,
+    GroundedReasoningInputs,
+    TensorizedGraph,
+    _validate_matching_output,
+    execute_reasoning,
+)
 from .query import canonical_graph_sha256, canonical_json_sha256, require_sha256
 from .reasoning import (
     AnchorEntity,
@@ -54,6 +60,41 @@ from .reasoning import (
     ReasoningPath,
     ReasoningResult,
 )
+
+
+PROCESS_ROOTED_RADIUS = 2
+PROCESS_ROOTED_PROTOCOL_ID = "process-rooted-undirected-radius-2-v1"
+PROCESS_ROOTED_CANDIDATE_CONFIG = MappingProxyType(
+    {
+        "edge_policy": "induced",
+        "overlap": "allowed",
+        "radius": PROCESS_ROOTED_RADIUS,
+        "root_type": "process",
+        "traversal": "undirected",
+    }
+)
+
+
+def process_rooted_candidate_config() -> Mapping[str, object]:
+    """Return the canonical reviewer-facing process-root candidate policy."""
+
+    return MappingProxyType(dict(PROCESS_ROOTED_CANDIDATE_CONFIG))
+
+
+def validate_process_rooted_candidate_config(
+    value: object,
+) -> Mapping[str, object]:
+    """Reject a registry whose declared process-root policy differs from code."""
+
+    if not isinstance(value, Mapping):
+        raise TypeError("process_rooted_candidate runtime config must be an object")
+    normalized = dict(value)
+    if normalized != dict(PROCESS_ROOTED_CANDIDATE_CONFIG):
+        raise ValueError(
+            "process_rooted_candidate runtime config differs from the executable "
+            "provider policy"
+        )
+    return process_rooted_candidate_config()
 
 
 class AblationRuntimeError(RuntimeError):
@@ -941,6 +982,85 @@ def _matching_output(
     )
 
 
+def execute_matching_ablation(
+    model: AttackWeaverMatcher,
+    query: TensorizedGraph,
+    provenance: TensorizedGraph,
+    variant: EvidenceCompressionVariant,
+) -> BoundMatchingOutput:
+    """Execute one non-baseline selector ablation with normal hunt bindings."""
+
+    if model.training:
+        raise AblationRuntimeError("matching ablations require matcher eval mode")
+    with torch.no_grad():
+        output = _matching_output(model, query.tensor, provenance.tensor, variant)
+    _validate_matching_output(output, query, provenance)
+    return BoundMatchingOutput(
+        logits=output.logits,
+        probabilities=output.probabilities,
+        matched=output.matched,
+        edge_logits=output.edge_logits,
+        edge_probabilities=output.edge_probabilities,
+        evidence_weights=output.evidence_weights,
+        node_anchor_scores=output.node_anchor_scores,
+        query_node_states=output.query_node_states,
+        provenance_node_states=output.provenance_node_states,
+        query_fingerprint=query.fingerprint,
+        provenance_fingerprint=provenance.fingerprint,
+    )
+
+
+def execute_partition_ablation(
+    graph: CanonicalGraph,
+    config: PartitionConfig,
+    variant: PartitionVariant,
+) -> PartitionResult:
+    """Execute one paper partition variant as a normal hunt partitioner."""
+
+    node_ids, projection = _projection_for_variant(graph, config, variant)
+    if variant is PartitionVariant.PROCESS_LEVEL:
+        # ProvG-style comparison: one independently expanded, bounded
+        # candidate per process root.  Candidates intentionally overlap; this
+        # is not a second community partition with resources assigned once.
+        radius = PROCESS_ROOTED_RADIUS
+        adjacency = {node.id: set() for node in graph.nodes}
+        for edge in graph.edges:
+            adjacency[edge.head].add(edge.tail)
+            adjacency[edge.tail].add(edge.head)
+        rooted = []
+        for root in node_ids:
+            selected = {root}
+            frontier = {root}
+            for _ in range(radius):
+                frontier = {
+                    neighbor
+                    for current in frontier
+                    for neighbor in adjacency[current]
+                    if neighbor not in selected
+                }
+                selected.update(frontier)
+                if not frontier:
+                    break
+            rooted.append(frozenset(selected))
+        communities = tuple(rooted)
+    else:
+        communities, _ = _leiden(node_ids, projection, config)
+    return PartitionResult(
+        communities=communities,
+        gamma=config.gamma,
+        seed=config.seed,
+        weighted_edges=projection,
+    )
+
+
+def remove_reasoning_importance_scores(
+    inputs: GroundedReasoningInputs,
+) -> GroundedReasoningInputs:
+    """Public topology-preserving transform for the RQ3 no-score runtime."""
+
+    return _zero_scores(inputs)
+
+
 def _topology_sha256(inputs: GroundedReasoningInputs) -> str:
     return canonical_json_sha256(
         {
@@ -1063,17 +1183,31 @@ class AblationRuntime:
         node_ids, projection = _projection_for_variant(
             graph, partition_config, self.config.partition
         )
-        communities, algorithm = _leiden(node_ids, projection, partition_config)
-        result = PartitionResult(
-            communities=communities,
-            gamma=partition_config.gamma,
-            seed=partition_config.seed,
-            weighted_edges=projection,
-        )
+        if self.config.partition is PartitionVariant.PROCESS_LEVEL:
+            result = execute_partition_ablation(
+                graph,
+                partition_config,
+                PartitionVariant.PROCESS_LEVEL,
+            )
+            communities = result.communities
+            algorithm = PROCESS_ROOTED_PROTOCOL_ID
+        else:
+            communities, algorithm = _leiden(node_ids, projection, partition_config)
+            result = PartitionResult(
+                communities=communities,
+                gamma=partition_config.gamma,
+                seed=partition_config.seed,
+                weighted_edges=projection,
+            )
         execution_hash = canonical_json_sha256(
             {
                 "communities": [sorted(group) for group in communities],
                 "algorithm": algorithm,
+                "process_rooted_candidate": (
+                    dict(PROCESS_ROOTED_CANDIDATE_CONFIG)
+                    if self.config.partition is PartitionVariant.PROCESS_LEVEL
+                    else None
+                ),
                 "projection": [asdict(edge) for edge in projection],
                 "variant": self.config.partition.value,
             }
@@ -1312,6 +1446,16 @@ def build_ablation_runtime(
             {
                 "partition_config": asdict(assets.partition_config),
                 "partition_backend": _partition_backend_name(),
+                "partition_candidate_protocol": (
+                    PROCESS_ROOTED_PROTOCOL_ID
+                    if config.partition is PartitionVariant.PROCESS_LEVEL
+                    else "disjoint-leiden-community-v1"
+                ),
+                "process_rooted_candidate": (
+                    dict(PROCESS_ROOTED_CANDIDATE_CONFIG)
+                    if config.partition is PartitionVariant.PROCESS_LEVEL
+                    else None
+                ),
                 "variant": config.partition.value,
             }
         )
@@ -1366,9 +1510,17 @@ __all__ = [
     "EmbeddingExecution",
     "MatchingExecution",
     "PartitionExecution",
+    "PROCESS_ROOTED_PROTOCOL_ID",
+    "PROCESS_ROOTED_RADIUS",
+    "PROCESS_ROOTED_CANDIDATE_CONFIG",
     "ReasoningBudget",
     "ReasoningExecution",
     "Word2VecConfig",
     "build_ablation_runtime",
+    "execute_matching_ablation",
+    "execute_partition_ablation",
+    "process_rooted_candidate_config",
+    "validate_process_rooted_candidate_config",
     "graph_skipgram_corpus",
+    "remove_reasoning_importance_scores",
 ]

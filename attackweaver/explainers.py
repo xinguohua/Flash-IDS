@@ -173,7 +173,31 @@ class CGIBExplainerConfig:
         return canonical_json_sha256({"method": "cgib", **self.to_dict()})
 
 
-ExplainerConfig = (GNNExplainerConfig, PGExplainerConfig, CGIBExplainerConfig)
+@dataclass(frozen=True)
+class AttackWeaverExplainerConfig:
+    """Threshold for the matcher selector probabilities used by AttackWeaver."""
+
+    threshold: float = 0.5
+
+    def __post_init__(self) -> None:
+        _threshold(self.threshold)
+
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
+
+    @property
+    def config_sha256(self) -> str:
+        return canonical_json_sha256(
+            {"method": "attackweaver", **self.to_dict()}
+        )
+
+
+ExplainerConfig = (
+    GNNExplainerConfig,
+    PGExplainerConfig,
+    CGIBExplainerConfig,
+    AttackWeaverExplainerConfig,
+)
 
 
 def _exact_keys(
@@ -207,7 +231,12 @@ class ExplanationArtifact:
     """Strict JSON artifact binding scores to model, inputs, and edge order."""
 
     FORMAT_VERSION: ClassVar[str] = "attackweaver-explanation-v1"
-    METHODS: ClassVar[Tuple[str, ...]] = ("gnnexplainer", "pgexplainer", "cgib")
+    METHODS: ClassVar[Tuple[str, ...]] = (
+        "attackweaver",
+        "gnnexplainer",
+        "pgexplainer",
+        "cgib",
+    )
 
     method: str
     pair_id: str
@@ -257,6 +286,7 @@ class ExplanationArtifact:
         if not isinstance(normalized_config, dict):
             raise ValueError("config must be a JSON object")
         config_class = {
+            "attackweaver": AttackWeaverExplainerConfig,
             "gnnexplainer": GNNExplainerConfig,
             "pgexplainer": PGExplainerConfig,
             "cgib": CGIBExplainerConfig,
@@ -675,6 +705,55 @@ class GNNExplainer:
         )
 
 
+class AttackWeaverExplainer:
+    """Expose the trained cross-graph selector's measured edge probabilities."""
+
+    def __init__(self, config: AttackWeaverExplainerConfig) -> None:
+        if not isinstance(config, AttackWeaverExplainerConfig):
+            raise TypeError("config must be an AttackWeaverExplainerConfig")
+        self.config = config
+
+    def explain(
+        self,
+        model: AttackWeaverMatcher,
+        query: GraphTensor,
+        provenance: GraphTensor,
+        *,
+        edge_ids: Sequence[str],
+        pair_id: str,
+        pair_sha256: str,
+    ) -> ExplanationArtifact:
+        identifiers = _validate_request(
+            model, query, provenance, edge_ids, pair_id, pair_sha256
+        )
+        if model.training:
+            raise ExplanationInputError(
+                "AttackWeaver selector explanation requires matcher.eval() mode"
+            )
+        with torch.no_grad():
+            output = model(query, provenance)
+            scores = output.edge_probabilities.detach()
+        state_hash = canonical_json_sha256(
+            {
+                "method": "attackweaver",
+                "model_sha256": matcher_sha256(model),
+                "score": "selector_edge_probability",
+            }
+        )
+        return _make_artifact(
+            method="attackweaver",
+            model=model,
+            config=self.config,
+            explainer_state_sha256=state_hash,
+            query=query,
+            provenance=provenance,
+            edge_ids=identifiers,
+            scores=scores,
+            pair_id=pair_id,
+            pair_sha256=pair_sha256,
+        )
+
+
 def _endpoint_inputs(
     provenance_nodes: Tensor, provenance_edges: Tensor, provenance: GraphTensor
 ) -> Tensor:
@@ -983,6 +1062,8 @@ def verify_explanation_artifact(
 
 
 __all__ = [
+    "AttackWeaverExplainer",
+    "AttackWeaverExplainerConfig",
     "CGIBExplainer",
     "CGIBExplainerConfig",
     "ExplanationArtifact",

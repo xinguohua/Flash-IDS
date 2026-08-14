@@ -2,7 +2,7 @@
 
 This protocol executes the immutable manuscript from fixed public releases to
 typed provenance graphs, expert-reviewed query graphs, raw-log-grounded tuning
-records, trained models, all 1,720 RQ1--RQ7 runs, five-seed summaries, and
+records, trained models, all 2,220 RQ1--RQ7 runs, five-seed summaries, and
 exported tables. Durable artifacts are canonicalized and SHA-256 bound at every
 stage.
 
@@ -26,9 +26,16 @@ python -m pytest -q
 attackweaver demo
 ```
 
+`pyproject.toml` is the only dependency declaration. `requirements.txt` is a
+compatibility entry that installs this project with the `llm`, `training`,
+`experiments`, and `test` extras; it does not maintain a second, conflicting
+set of versions. The declared ranges are not a historical environment lock.
+The binding procedure below records the versions that are actually installed
+for a particular run instead of inventing versions for the manuscript run.
+
 The implementation pins Qwen2.5-14B revision
 `97e1e76335b7017d8f67c08a19d103c0504298c9` and GPT-4o model
-`gpt-4o-2024-11-20`. Set `OPENAI_API_KEY` only for the GPT-4o comparison
+`gpt-4o-2024-11-20`. Set `ATTACKWEAVER_LLM_API_KEY` only for the GPT-4o comparison
 condition.
 
 ## 2. Verify the immutable paper contract
@@ -47,8 +54,8 @@ attackweaver plan-paper-suite \
 The canonical plan expands to exactly:
 
 ```text
-RQ1 240   RQ2 80   RQ3 75   RQ4 500
-RQ5 150   RQ6 650  RQ7 25   total 1,720
+RQ1 240   RQ2 80   RQ3 75   RQ4 1,000
+RQ5 150   RQ6 650  RQ7 25   total 2,220
 ```
 
 Each plan point carries a deterministic `run_id`, five-seed membership,
@@ -150,6 +157,18 @@ hashes, explicit attack nodes and edges, unanimous approval, and one consensus
 hash. Validation checks every edge against the canonical graph and every
 review field against the final consensus.
 
+Each independent digest must identify the exact canonical-JSON-plus-newline
+bytes of an `attackweaver-independent-query-review.v1` record. That record
+contains the scenario and reviewer identity/role, report and audit source
+identities and hashes, extraction hash, independently selected attack nodes and
+edges, an `approve` or `revise` verdict, a non-empty rationale, and its
+recomputed `record_sha256`. The bundle verifier rejects symlinks and checks the
+record against its manifest binding and corresponding final expert record. An
+`approve` graph must equal the final verified attack graph; a `revise` graph
+may differ but every edge endpoint must remain inside its declared node set.
+These hashes establish integrity and cross-artifact binding, not reviewer
+identity or a digital signature.
+
 After all 26 scenario artifacts are finalized, verify exact registry coverage,
 canonical ordering, 26 unique query artifacts, and 78 unique independent
 review records in one bundle:
@@ -162,9 +181,10 @@ attackweaver verify-query-bundle \
   --output run/query-review/query-bundle-verification.json
 ```
 
-The manifest follows `schemas/query_review_bundle.schema.json`; the receipt
-binds every query, graph, consensus, review record, source registry, and bundle
-hash.
+The manifest follows `schemas/query_review_bundle.schema.json`; independent
+review records follow `schemas/independent_query_review.schema.json`. The
+receipt binds every query, graph, consensus, independent-review file and record
+hash, final review record, source registry, and bundle hash.
 
 ## 6. Materialize the 26 scenario ground truths
 
@@ -182,12 +202,40 @@ to its complete canonical candidate domain:
 ```bash
 attackweaver materialize-ground-truth \
   --annotations data/ground_truth/catalog/attack_node_annotations.jsonl \
-  --scenario-id paper-001-e3-theia-firefox-backdoor-exploit \
+  --scenario-id E3-THEIA/node_Firefox_Backdoor_Drakon_In_Memory \
   --graph run/graphs/e3-theia-scenario-001.json \
   --dataset-sha256 "$DATASET_SHA256" \
   --graph-pair-labels run/reviews/scenario-001.graph-pair-labels.json \
   --edge-labels run/reviews/scenario-001.edge-labels.json \
   --output run/ground-truth/paper-001.json
+```
+
+For a reviewed-subscenario projection, supply the human-reviewed candidate
+slice and then materialize the paper scenario. The commands verify that the
+slice is an exact subgraph of the canonical scenario graph and bind it to the
+released evidence contract; they do not infer or invent the reviewed slice.
+
+```bash
+attackweaver build-reviewed-candidate-domain \
+  --registry configs/paper_scenarios.json \
+  --repository-root . \
+  --scenario-id paper-003-e3-theia-phishing-link-attack \
+  --graph run/graphs/e3-theia-scenario-003.json \
+  --candidate-graph run/reviews/paper-003.candidate-graph.json \
+  --dataset-sha256 "$DATASET_SHA256" \
+  --output run/reviews/paper-003.candidate-domain.json
+
+attackweaver materialize-reviewed-ground-truth \
+  --registry configs/paper_scenarios.json \
+  --repository-root . \
+  --scenario-id paper-003-e3-theia-phishing-link-attack \
+  --candidate-domain run/reviews/paper-003.candidate-domain.json \
+  --query-artifact run/queries/paper-003.query-artifact.json \
+  --graph run/graphs/e3-theia-scenario-003.json \
+  --dataset-sha256 "$DATASET_SHA256" \
+  --graph-pair-labels run/reviews/paper-003.graph-pair-labels.json \
+  --edge-labels run/reviews/paper-003.edge-labels.json \
+  --output run/ground-truth/paper-003.json
 ```
 
 The five projection contracts additionally bind the official report section,
@@ -268,6 +316,25 @@ The split sorts true source timestamps and fixes 80%/10%/10% membership before
 training. Benign labels use typed, directed VF2; report pairs bind the verified
 three-review consensus.
 
+Before treating a checkout as a complete released paper artifact, run the
+readiness check over the released pairs, reviews, and evidence bundle:
+
+```bash
+attackweaver validate-release-readiness \
+  --repository-root . \
+  --artifact-root . \
+  --graph-pairs release/graph-pairs.jsonl \
+  --pair-split release/pair-split.json \
+  --query-bundle release/query-review/query-review-bundle.json \
+  --output release/readiness.json
+```
+
+The command verifies the annotation registry, graph-pair and split hashes,
+chronological evidence, labeling configurations, all 26 query artifacts and 78
+review records, and every report pair's binding to the released query bundle.
+It emits a content-addressed readiness receipt only after the complete release
+inventory and every cross-artifact binding have been independently replayed.
+
 ## 9. Train TransE, AttackWeaver, five baselines, and Qwen LoRA
 
 Fit TransE over every unlabeled provenance/query graph in the run vocabulary:
@@ -329,12 +396,64 @@ artifact. All five inference paths execute their trained forward computation
 and emit hash-bound per-pair, node, and edge predictions plus metrics.
 
 ```bash
+attackweaver materialize-runtime-protocol \
+  --corpus run/corpus-v2/attackweaver_instruction_corpus_v2.jsonl \
+  --corpus-provenance run/corpus-v2/corpus_v2_provenance.jsonl \
+  --review-annotations run/reviews/runtime-protocol-annotations.jsonl \
+  --reasoning-config configs/paper.json \
+  --runtime-observations run/reviews/runtime-observations.jsonl \
+  --output run/corpus-v2/runtime-protocol.jsonl
+
 attackweaver train-lora \
   --corpus run/corpus-v2/attackweaver_instruction_corpus_v2.jsonl \
+  --runtime-protocol run/corpus-v2/runtime-protocol.jsonl \
+  --corpus-provenance run/corpus-v2/corpus_v2_provenance.jsonl \
   --evaluation-manifest run/evaluation-exclusion.json \
   --config configs/lora_qwen2.5-14b.json \
   --output-dir run/models/qwen2.5-14b-attackweaver-lora
 ```
+
+`runtime-protocol-annotations.jsonl` has one exact-schema review row per corpus
+sample, with `format_version` set to
+`attackweaver-runtime-protocol-review-v3` and the checked-in schema at
+`schemas/runtime_protocol_review.schema.json`. Each row binds `sample_id`,
+`record_sha256`, `evidence_sha256`, `review_id`, `reviewer_id`, and the exact
+`report_text`, plus the complete `reasoning_config_sha256` and
+`runtime_observations_sha256`. Selection rows bind
+`selection_limit` to `reasoning.top_k` and provide, for every A--D label, the
+normalized event, explicit forward/reverse traversal, and a complete parent
+path (`candidate_path_id`, anchor, and one event ID per path step) in
+`selection_option_bindings`. Coverage rows provide one selected event per
+provenance path step in
+`coverage_path_event_ids`, `coverage_report_step_ids`, and
+`coverage_support_event_ids_by_step`; fields for the other task are `null`.
+`annotation_sha256` is SHA-256 over canonical JSON (UTF-8, sorted keys, compact
+separators) after removing `annotation_sha256`.
+
+`runtime-observations.jsonl` follows
+`schemas/runtime_observation.schema.json`. Every row is tied to one sample and
+one candidate or provenance-path step, and binds the normalized event,
+canonical edge, exact corpus-v2 event-binding hash, timestamp provenance state,
+the path anchor score where applicable, three measured importance scores,
+scoring run/config/artifact identities, and its own `observation_sha256`. A
+null timestamp is accepted only when explicitly marked `source-null`; all
+scores used by a prompt are required finite measurements. The review row binds
+the complete observation file, so these values are not materializer defaults.
+
+The materializer validates the report-span hash and every
+option--candidate--event or path-step--event join, then reconstructs the exact
+system/user messages consumed by training. It fails on a missing review row,
+missing coverage semantics, a forged event, a changed annotation hash, or an
+existing output with different bytes. Candidate triples alone do not prove a
+runtime parent path or traversal. A selection review must therefore reference
+a complete path already present in that sample's corpus-v2 provenance; a row
+without such a path cannot be materialized. Corpus-v2 does not retain runtime
+timestamps or matcher scores, so they must be supplied by the independently
+hash-bound runtime-observation artifact. Missing observations, altered record
+hashes, or event/context/source bindings absent from corpus-v2 are rejected.
+The subsequent loader rechecks the corpus/provenance/runtime join, and the
+trainer rejects standalone self-signed rows or legacy-only A--D/True--False
+supervision.
 
 ## 10. Run end-to-end threat hunting
 
@@ -412,15 +531,16 @@ attackweaver run-rq3 \
   --backend-budget run/backend-budget.json \
   --evaluator "$RQ3_MEASUREMENT_COMMAND" \
   --checkpoint run/rq3/checkpoint.json \
-  --long-output run/rq3/records.jsonl
+  --long-output run/rq3/records.json
 
 attackweaver run-rq4 \
   --paper-config configs/paper.json \
+  --dataset-id E3-Trace --seed 2026 \
   --assets run/evaluator-assets.json \
   --backend-budget run/backend-budget.json \
   --evaluator "$RQ4_MEASUREMENT_COMMAND" \
   --checkpoint run/rq4/checkpoint.json \
-  --long-output run/rq4/records.jsonl
+  --long-output run/rq4/records.json
 ```
 
 RQ7 applies actual graph transformations. Benign camouflage adds eligible
@@ -442,7 +562,7 @@ attackweaver apply-ioc-dilution \
   --output run/rq7/dilution-50.json
 ```
 
-## 12. Execute the complete 1,720-point suite
+## 12. Execute the complete 2,220-point suite
 
 The universal suite runner verifies the plan digest and all fixed input hashes,
 then executes every point through the first-party routing adapter. The routing
@@ -470,11 +590,11 @@ attackweaver run-paper-suite \
   --evaluator-id attackweaver-paper-evaluator-v1 \
   --evaluator-timeout 86400 \
   --checkpoint run/paper-suite.checkpoint.json \
-  --long-output run/paper-suite.records.jsonl
+  --long-output run/paper-suite.records.json
 ```
 
 `--max-runs N` performs a bounded resumable segment. Repeating the command
-continues from the checkpoint until all 1,720 points are complete.
+continues from the checkpoint until all 2,220 points are complete.
 
 ## 13. Score scenarios and aggregate five seeds
 
@@ -499,16 +619,76 @@ standard deviations for effectiveness metrics, and retains raw scenario
 predictions, stage timings, resource samples, perturbation identity, backend
 usage, and cost-rate inputs.
 
+Export and independently verify the completed paper-suite evidence bundle:
+
+```bash
+python scripts/aggregate_paper_suite.py aggregate \
+  --records run/paper-suite.records.json \
+  --output run/paper-suite.aggregate.json
+
+python scripts/aggregate_paper_suite.py export \
+  --aggregate run/paper-suite.aggregate.json \
+  --ledger run/paper-suite.checkpoint.json \
+  --records run/paper-suite.records.json \
+  --plan run/paper-suite.json \
+  --repository-root . \
+  --output-dir run/paper-suite-evidence-bundle
+
+python scripts/aggregate_paper_suite.py verify \
+  --bundle run/paper-suite-evidence-bundle \
+  --expected-bundle-sha256 "$PUBLISHED_BUNDLE_SHA256"
+```
+
+The bundle contains the canonical plan, ledger, long-form records, aggregate,
+and, for every plan point, the exact evaluator request, raw observation
+evidence, and derived measurement. Its portable index uses only relative paths
+and binds each file to the run ID, specification hash, ledger record hash, byte
+hash, and exact manifest inventory. Verification rejects missing, extra,
+linked, escaped, or modified files, reconstructs every run specification,
+revalidates the request/route/manifest/input-hash contract, derives metrics
+again from item-level labels, scores, counts, and resource snapshots, and then
+recomputes records and five-seed aggregates.
+Supplying the separately published bundle digest anchors these structural and
+content checks to the intended release instead of trusting a self-resealed
+manifest.
+
+This is an execution-evidence bundle, not a second distribution of the source
+datasets, model checkpoints, prompts, or evaluator binaries. Those external
+assets remain identified by the hashes captured in the plan and requests; the
+portable verifier establishes the path from the retained per-run raw
+observations to reported metrics without claiming to rerun the original
+models.
+
 ## 14. Single-command acquisition-to-export workflow
 
-The 28-node template declares three pinned source acquisitions, all eight
+The 29-node template declares three pinned source acquisitions, all eight
 release ingestions and graphs, the 26-query/78-review gate, raw-log corpus
-materialization, TransE/matcher/Qwen training, the 1,720-point suite,
+materialization, independent five-seed TransE/matcher/baseline/Qwen training,
+the 2,220-point suite,
 five-seed aggregation, and the final hash bundle. First bind every external
 workspace file and directory to its measured digest; the resulting sealed
 workflow is directly executable. The runner uses argument vectors without a
 shell, writes atomic state, verifies each artifact before marking the stage
 complete, and resumes from the first pending node.
+
+Binding also inventories every `attackweaver/**/*.py` and `scripts/**/*.py`
+file plus `pyproject.toml`, records their sizes and SHA-256 values in a
+canonical source-tree manifest, and seals that manifest into the workflow
+digest. Planning a bound workflow, starting it, each stage transition, and
+resume all recompute the complete inventory. Any added, removed, linked, or
+modified execution source fails closed before further results are accepted.
+
+The same binding captures a strict execution-environment snapshot: the exact
+Python executable path and binary SHA-256, implementation/version/compiler,
+OS and architecture, every installed distribution name and version, and the
+observed Torch, CUDA build/availability, cuDNN, MPS, GPU, NVIDIA driver, and
+`nvidia-smi` state. Unavailable probes are represented explicitly as
+`unavailable` or `error`, never as a claimed GPU version. The full snapshot and
+its SHA-256 are embedded in the bound workflow; the state file repeats that
+digest. Planning, execution, every step boundary, and resume recapture the
+environment and reject package, interpreter, platform, or accelerator drift.
+This attests the newly bound execution only; it is not evidence that the
+manuscript was originally run in that environment.
 
 ```bash
 attackweaver bind-reproduction-workflow \

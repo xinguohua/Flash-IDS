@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attackweaver.dev/schemas/paper_prediction_policy.schema.json",
+  "title": "AttackWeaver baseline-to-paper prediction policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "node_score_threshold", "policy_sha256"],
+  "properties": {
+    "format_version": {"const": "attackweaver.paper-prediction-policy.v1"},
+    "node_score_threshold": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "policy_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

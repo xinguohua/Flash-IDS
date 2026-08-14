@@ -10,7 +10,11 @@ import torch
 from attackweaver.backends import BackendResponseError
 import attackweaver.local_backend as local_backend
 from attackweaver.local_backend import TransformersLoraBackend
-from attackweaver.lora_training import TRAINING_MANIFEST_NAME
+from attackweaver.lora_training import (
+    RUNTIME_PROMPT_FORMAT,
+    TRAINING_MANIFEST_NAME,
+    TRAINING_MANIFEST_SCHEMA_VERSION,
+)
 from attackweaver.reasoning import GroundedReasoner, ObservedTriple, ReasoningPath
 
 
@@ -34,7 +38,7 @@ def _adapter(tmp_path: Path) -> Path:
         )
     revision = "0123456789abcdef"
     manifest = {
-        "schema_version": 1,
+        "schema_version": TRAINING_MANIFEST_SCHEMA_VERSION,
         "status": "complete",
         "base_model": {
             "id": "Qwen/Qwen2.5-14B",
@@ -45,8 +49,16 @@ def _adapter(tmp_path: Path) -> Path:
             ).hexdigest(),
         },
         "config": {"values": {}, "sha256": "a" * 64},
-        "corpus": {"sha256": "b" * 64, "total": 3915},
-        "training_contract": {},
+        "corpus": {
+            "sha256": "b" * 64,
+            "total": 3915,
+            "runtime_protocol": {
+                "format": RUNTIME_PROMPT_FORMAT,
+                "records": 3915,
+                "sha256": "c" * 64,
+            },
+        },
+        "training_contract": {"prompt_format": RUNTIME_PROMPT_FORMAT},
         "artifacts": artifacts,
     }
     (output / TRAINING_MANIFEST_NAME).write_text(
@@ -73,9 +85,10 @@ class MockTokenizer:
         self.prompts.append(messages)
         return "QWEN-CHAT-PROMPT"
 
-    def __call__(self, prompt, return_tensors):
+    def __call__(self, prompt, return_tensors, add_special_tokens):
         assert prompt == "QWEN-CHAT-PROMPT"
         assert return_tensors == "pt"
+        assert add_special_tokens is False
         return {
             "input_ids": torch.tensor([[10, 11, 12]]),
             "attention_mask": torch.tensor([[1, 1, 1]]),
@@ -172,6 +185,74 @@ def test_local_backend_loads_pinned_base_adapter_and_reuses_json_protocol(
     assert usage.latency_seconds >= 0
 
 
+def test_request_bound_adapter_manifest_enforces_paper_revision(tmp_path):
+    adapter = _adapter(tmp_path)
+    manifest_path = adapter / TRAINING_MANIFEST_NAME
+    resolved, _ = local_backend.load_verified_adapter_manifest(
+        manifest_path, require_paper_model=False
+    )
+    assert resolved == adapter.resolve()
+    with pytest.raises(local_backend.LocalBackendError, match="unpinned"):
+        local_backend.load_verified_adapter_manifest(manifest_path)
+
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    revision = local_backend.PAPER_BASE_MODEL_REVISION
+    payload["base_model"].update(
+        {
+            "revision": revision,
+            "revision_sha256": hashlib.sha256(revision.encode()).hexdigest(),
+            "coordinate_sha256": hashlib.sha256(
+                (local_backend.PAPER_BASE_MODEL_ID + "\0" + revision).encode()
+            ).hexdigest(),
+        }
+    )
+    manifest_path.write_text(json.dumps(payload), encoding="utf-8")
+    resolved, verified = local_backend.load_verified_adapter_manifest(manifest_path)
+    assert resolved == adapter.resolve()
+    assert verified["base_model"]["revision"] == revision
+
+    (adapter / "adapter_model.safetensors").write_bytes(b"tampered")
+    with pytest.raises(local_backend.LocalBackendError, match="size mismatch|SHA-256"):
+        local_backend.load_verified_adapter_manifest(manifest_path)
+
+
+def test_local_backend_records_exact_token_ids_without_prompt_text(
+    tmp_path, monkeypatch
+):
+    adapter = _adapter(tmp_path)
+    traces = tmp_path / "usage-traces"
+    MockTokenizer.responses = ['{"selected_edge_ids":["e1"]}']
+    monkeypatch.setattr(local_backend, "_load_inference_stack", _stack)
+
+    backend = TransformersLoraBackend(adapter, usage_trace_dir=traces)
+    _, path, candidate = _candidate()
+    assert backend.select_candidates("secret report", (path,), (candidate,), 7) == (
+        "e1",
+    )
+
+    records = backend.usage_trace_records
+    assert len(records) == 1
+    payload = json.loads(records[0].path.read_text(encoding="utf-8"))
+    assert payload == {
+        "completion_token_ids": [20, 21],
+        "prompt_token_ids": [10, 11, 12],
+    }
+    assert "secret report" not in records[0].path.read_text(encoding="utf-8")
+
+
+def test_local_usage_trace_directory_rejects_preexisting_content(
+    tmp_path, monkeypatch
+):
+    adapter = _adapter(tmp_path)
+    traces = tmp_path / "usage-traces"
+    traces.mkdir()
+    (traces / "injected.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(local_backend, "_load_inference_stack", _stack)
+
+    with pytest.raises(ValueError, match="must be empty"):
+        TransformersLoraBackend(adapter, usage_trace_dir=traces)
+
+
 @pytest.mark.parametrize(
     "response,match",
     [
@@ -201,3 +282,17 @@ def test_adapter_artifact_tampering_is_rejected_before_model_load(tmp_path, monk
     with pytest.raises(local_backend.LocalBackendError, match="mismatch"):
         TransformersLoraBackend(adapter)
 
+
+def test_legacy_alpaca_adapter_manifest_is_rejected_before_model_load(
+    tmp_path, monkeypatch
+):
+    adapter = _adapter(tmp_path)
+    manifest_path = adapter / TRAINING_MANIFEST_NAME
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["training_contract"]["prompt_format"] = "alpaca"
+    manifest["corpus"].pop("runtime_protocol")
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setattr(local_backend, "_load_inference_stack", _stack)
+
+    with pytest.raises(local_backend.LocalBackendError, match="chat/JSON protocol"):
+        TransformersLoraBackend(adapter)

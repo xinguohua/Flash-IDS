@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attackweaver.dev/schemas/paper_cell_evidence.schema.json",
+  "title": "AttackWeaver raw paper-cell evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "domain_asset_name",
+    "domain_file_sha256",
+    "domain_output_id",
+    "domain_template_file_sha256",
+    "evaluation_domain",
+    "format_version",
+    "request_sha256",
+    "run_id",
+    "seed",
+    "spec_sha256",
+    "observations",
+    "producer_provenance"
+  ],
+  "properties": {
+    "domain_asset_name": {"type": "string", "minLength": 1},
+    "domain_file_sha256": {"$ref": "#/$defs/sha256"},
+    "domain_output_id": {
+      "oneOf": [{"type": "null"}, {"type": "string", "minLength": 1}]
+    },
+    "domain_template_file_sha256": {"$ref": "#/$defs/sha256"},
+    "evaluation_domain": {"$ref": "observation_domain.schema.json"},
+    "format_version": {"const": "attackweaver.paper-cell-evidence.v4"},
+    "producer_provenance": {"$ref": "producer_provenance.schema.json"},
+    "request_sha256": {"$ref": "#/$defs/sha256"},
+    "run_id": {"type": "string", "minLength": 1},
+    "seed": {"type": "integer", "minimum": 0},
+    "spec_sha256": {"$ref": "#/$defs/sha256"},
+    "observations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "community_pairs",
+        "edge_observations",
+        "graph_observations",
+        "llm_calls",
+        "node_observations",
+        "stage_resources",
+        "stage_seconds"
+      ],
+      "properties": {
+        "graph_observations": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["example_id", "label", "predicted"],
+                "properties": {
+                  "example_id": {"type": "string", "minLength": 1},
+                  "label": {"type": "boolean"},
+                  "predicted": {"type": "boolean"}
+                }
+              }
+            }
+          ]
+        },
+        "node_observations": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["node_id", "label", "predicted"],
+                "properties": {
+                  "node_id": {"type": "string", "minLength": 1},
+                  "label": {"type": "boolean"},
+                  "predicted": {"type": "boolean"}
+                }
+              }
+            }
+          ]
+        },
+        "edge_observations": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["edge_id", "score", "label"],
+                "properties": {
+                  "edge_id": {"type": "string", "minLength": 1},
+                  "score": {"type": "number"},
+                  "label": {"type": "integer", "enum": [0, 1]}
+                }
+              }
+            }
+          ]
+        },
+        "community_pairs": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["scenario_id", "candidate_nodes", "truth_nodes"],
+                "properties": {
+                  "scenario_id": {"type": "string", "minLength": 1},
+                  "candidate_nodes": {"$ref": "#/$defs/node_ids"},
+                  "truth_nodes": {"$ref": "#/$defs/node_ids"}
+                }
+              }
+            }
+          ]
+        },
+        "stage_seconds": {
+          "type": "object",
+          "additionalProperties": {"type": "number", "minimum": 0}
+        },
+        "stage_resources": {
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/resource_snapshot"}
+        },
+        "llm_calls": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "call_id",
+                  "prompt_tokens",
+                  "completion_tokens",
+                  "usage_source_sha256"
+                ],
+                "properties": {
+                  "call_id": {"type": "string", "minLength": 1},
+                  "prompt_tokens": {"type": "integer", "minimum": 0},
+                  "completion_tokens": {"type": "integer", "minimum": 0},
+                  "usage_source_sha256": {"$ref": "#/$defs/sha256"}
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "node_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "nullable_nonnegative_integer": {
+      "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 0}]
+    },
+    "resource_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "elapsed_seconds",
+        "host_peak_rss_bytes",
+        "gpu_peak_allocated_bytes",
+        "gpu_peak_reserved_bytes",
+        "gpu_peak_nvidia_smi_bytes",
+        "host_available",
+        "gpu_available",
+        "nvidia_smi_available",
+        "notices"
+      ],
+      "properties": {
+        "elapsed_seconds": {"type": "number", "minimum": 0},
+        "host_peak_rss_bytes": {"$ref": "#/$defs/nullable_nonnegative_integer"},
+        "gpu_peak_allocated_bytes": {"$ref": "#/$defs/nullable_nonnegative_integer"},
+        "gpu_peak_reserved_bytes": {"$ref": "#/$defs/nullable_nonnegative_integer"},
+        "gpu_peak_nvidia_smi_bytes": {"$ref": "#/$defs/nullable_nonnegative_integer"},
+        "host_available": {"type": "boolean"},
+        "gpu_available": {"type": "boolean"},
+        "nvidia_smi_available": {"type": "boolean"},
+        "notices": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

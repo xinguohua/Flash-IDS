@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/independent_query_review.schema.json",
+  "title": "AttackWeaver independent query graph review",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "scenario_id",
+    "reviewer_id",
+    "reviewer_role",
+    "report_source_id",
+    "report_sha256",
+    "audit_source_id",
+    "audit_sha256",
+    "extracted_query_sha256",
+    "attack_node_ids",
+    "attack_edges",
+    "verdict",
+    "rationale",
+    "record_sha256"
+  ],
+  "properties": {
+    "format_version": {
+      "const": "attackweaver-independent-query-review.v1"
+    },
+    "scenario_id": {"$ref": "#/$defs/nonEmptyText"},
+    "reviewer_id": {"$ref": "#/$defs/nonEmptyText"},
+    "reviewer_role": {
+      "const": "doctoral_researcher_in_system_security"
+    },
+    "report_source_id": {"$ref": "#/$defs/nonEmptyText"},
+    "report_sha256": {"$ref": "#/$defs/sha256"},
+    "audit_source_id": {"$ref": "#/$defs/nonEmptyText"},
+    "audit_sha256": {"$ref": "#/$defs/sha256"},
+    "extracted_query_sha256": {"$ref": "#/$defs/sha256"},
+    "attack_node_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/nonEmptyText"}
+    },
+    "attack_edges": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/attackEdge"}
+    },
+    "verdict": {"enum": ["approve", "revise"]},
+    "rationale": {"$ref": "#/$defs/nonEmptyText"},
+    "record_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "attackEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["head", "relation", "tail"],
+      "properties": {
+        "head": {"$ref": "#/$defs/nonEmptyText"},
+        "relation": {"$ref": "#/$defs/nonEmptyText"},
+        "tail": {"$ref": "#/$defs/nonEmptyText"}
+      }
+    },
+    "nonEmptyText": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

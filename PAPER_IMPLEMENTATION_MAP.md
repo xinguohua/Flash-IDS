@@ -38,7 +38,7 @@ artifact.
 | Qwen2.5-14B LoRA | `attackweaver/lora_training.py` | `configs/lora_qwen2.5-14b.json` | `attackweaver train-lora` | `tests/test_lora_training.py` | adapter + tokenizer + signed training manifest |
 | Local grounded inference | `attackweaver/local_backend.py` | pinned Qwen revision + adapter | `attackweaver hunt --backend local` | `tests/test_local_backend.py` | paths, usage, timing, resources |
 | GPT-4o comparison inference | `attackweaver/backends.py` | `configs/gpt4o_2024-11-20.json` | `attackweaver hunt --backend openai` | `tests/test_reasoning.py`, `tests/test_hunt.py` | paths, exact usage, estimated API cost |
-| Single-command full reproduction DAG | `attackweaver/reproduction_workflow.py` | `configs/reproduction_workflow.template.json`, `schemas/reproduction_workflow.schema.json` | `attackweaver bind-reproduction-workflow`, `attackweaver reproduce-paper` | `tests/test_reproduction_workflow.py` | real-input-bound 28-node workflow, hash-sealed per-stage state, complete export |
+| Single-command full reproduction DAG | `attackweaver/reproduction_workflow.py`, `attackweaver/paper_seed_training.py` | `configs/reproduction_workflow.template.json`, `schemas/reproduction_workflow.schema.json` | `attackweaver bind-reproduction-workflow`, `attackweaver reproduce-paper` | `tests/test_reproduction_workflow.py`, `tests/test_paper_seed_training.py` | real-input-bound 29-node workflow, independent five-seed model bundle, hash-sealed per-stage state, complete export |
 
 ## Evaluation setup and assets
 
@@ -55,7 +55,7 @@ artifact.
 | Coverage, Precision, FPR, WR | `attackweaver/metrics.py:node_metrics` | evaluation commands | `tests/test_metrics.py`, `tests/test_scenario_evaluation.py` |
 | Partition/search/reconstruction time and memory | `attackweaver/resource_monitor.py`, `attackweaver/hunt.py` | `attackweaver hunt` | `tests/test_resource_monitor.py`, `tests/test_hunt.py` |
 | Host RSS, CUDA allocated/reserved, and `nvidia-smi` used memory | `attackweaver/resource_monitor.py` | `attackweaver hunt --host-memory-policy required --gpu-memory-policy required --nvidia-smi-policy required` | `tests/test_resource_monitor.py`, `tests/test_hunt.py` |
-| Complete 1,720-point plan | `attackweaver/paper_suite.py` | `attackweaver plan-paper-suite` | `tests/test_paper_suite.py` |
+| Complete 2,220-point plan | `attackweaver/paper_suite.py` | `attackweaver plan-paper-suite` | `tests/test_paper_suite.py` |
 | Resumable complete-suite execution | `attackweaver/paper_suite_runner.py` | `attackweaver run-paper-suite` | `tests/test_paper_suite_runner.py` |
 | Structured manuscript reference layer | `results/reported/` | manifest verification | `tests/test_reported_results.py` |
 | Eight-dataset RQ4 figure atlas | `scripts/build_rq4_by_dataset_profiles.py`, `scripts/plot_rq4_by_dataset_profiles.py`, `website/hyperparameters.html` | exact E3-Trace series plus explicitly normalized operating-point companions | `tests/test_reported_results.py` |
@@ -67,7 +67,7 @@ artifact.
 | RQ1 | Threat-matching effectiveness | `baselines.py`, `baseline_training.py`, `baseline_inference.py`, pair split, scenario evaluator, five-run aggregator | AttackWeaver plus Poirot, DeepHunter, ProvG-Searcher, APT-CGLP, IsoNet++; Accuracy/F1/Precision/Recall/FPR |
 | RQ2 | Evidence interpretability | `explainers.py`, `ablations.py` | AttackWeaver score, GNNExplainer, PGExplainer, CGIB; five-run edge ROC-AUC |
 | RQ3 | Core-component impact | `ablations.py`, `ablation_runtime.py`, `experiment_runner.py`, `configs/ablations.json` | full system plus ten single-factor variants; CF1/Precision/Recall/Coverage/WR |
-| RQ4 | Parameter influence | `experiment_runner.py`, `experiments.py`, `configs/evaluation.json` | 5 values each for gamma, lambda, T, D, K; 25 one-factor points |
+| RQ4 | Parameter influence | `experiment_runner.py`, `experiments.py`, `configs/evaluation.json` | 5 values each for gamma, lambda, T, D, K across eight release views; 1,000 five-seed points |
 | RQ5 | Performance overhead | `hunt.py`, `resource_monitor.py`, `experiments.py` | partition/search/reconstruction time; host/CUDA peak memory; five-run mean |
 | RQ6 | LLM effectiveness and practicality | `local_backend.py`, `backends.py`, `scenario_evaluation.py` | Qwen2.5-14B LoRA and GPT-4o-2024-11-20; quality, calls, tokens, latency, cost |
 | RQ7 | Adversarial robustness | `perturbations.py`, scenario evaluator | real benign-edge camouflage and real IOC-edge dilution at 30% and 50% |
@@ -82,7 +82,7 @@ and perturbation. Five-run summaries accept exactly seeds 2026–2030 and use
 sample standard deviation for effectiveness metrics.
 
 `attackweaver plan-paper-suite` binds the immutable manuscript digest and 17
-fixed configuration/result-manifest inputs to 1,720 deterministic run IDs.
+fixed configuration/result-manifest inputs to 2,220 deterministic run IDs.
 `attackweaver run-paper-suite` verifies those identities before each external
 evaluation and checkpoints atomically. `attackweaver reproduce-paper` extends
 the same principle across acquisition, ingestion, graph construction, the
