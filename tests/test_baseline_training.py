@@ -38,6 +38,7 @@ from attackweaver.pair_training import (
 )
 from attackweaver.pairs import GraphPairArtifact, GraphPairManifest
 from attackweaver.query import canonical_graph_sha256
+from attackweaver.resource_monitor import ResourcePolicy, StageResourceBook
 
 
 LEARNING_METHODS = ("DeepHunter", "ProvG-Searcher", "IsoNet++", "APT-CGLP")
@@ -375,6 +376,47 @@ def test_baseline_inference_rejects_tampered_upstream_and_prediction(tmp_path):
             baseline_checkpoint_path=checkpoint,
             partition="test",
         )
+
+
+def test_provg_native_stages_preserve_multi_batch_predictions(tmp_path):
+    prepared = _prepared(tmp_path, count=24, train_count=20)
+    checkpoint = tmp_path / "provg.pt"
+    train_baseline_from_pairs(
+        **_run_kwargs(
+            prepared,
+            "ProvG-Searcher",
+            _training_config(total_steps=1),
+            checkpoint=checkpoint,
+        )
+    )
+    common = {
+        "pair_jsonl_path": prepared["pair_path"],
+        "split_manifest_path": prepared["split_path"],
+        "transe_checkpoint_path": prepared["transe_path"],
+        "baseline_checkpoint_path": checkpoint,
+        "partition": "test",
+        "batch_size": 1,
+        "require_paper_complete_checkpoint": False,
+    }
+    plain = predict_baseline_from_pairs(**common)
+    book = StageResourceBook(
+        ResourcePolicy(host="disabled", gpu="disabled", nvidia_smi="disabled")
+    )
+    measured = predict_baseline_from_pairs(**common, stage_resource_book=book)
+    assert len(measured.records) == 2
+    assert set(measured.stage_seconds) == {
+        "partition",
+        "search",
+        "reconstruction",
+    }
+    assert set(measured.stage_intervals) == set(measured.stage_seconds)
+    assert set(measured.stage_resources) == set(measured.stage_seconds)
+    assert [record.to_dict() for record in measured.records] == [
+        record.to_dict() for record in plain.records
+    ]
+    assert BaselinePredictionArtifact.from_dict(
+        measured.to_dict()
+    ).artifact_sha256 == measured.artifact_sha256
 
 
 def test_predict_baseline_cli_writes_prediction_and_metric_artifacts(tmp_path):

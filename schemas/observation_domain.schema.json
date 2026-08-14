@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/observation_domain.schema.json",
+  "title": "AttackWeaver complete observation domain",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "community_truth",
+    "domain_sha256",
+    "edge_labels",
+    "format_version",
+    "graph_labels",
+    "llm_policy",
+    "node_labels",
+    "required_stages",
+    "scenario_ids",
+    "source_assets",
+    "unit_id"
+  ],
+  "properties": {
+    "community_truth": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["scenario_id", "source_asset_name", "truth_nodes"],
+            "properties": {
+              "scenario_id": {"$ref": "#/$defs/text"},
+              "source_asset_name": {"$ref": "#/$defs/text"},
+              "truth_nodes": {"$ref": "#/$defs/ids"}
+            }
+          }
+        }
+      ]
+    },
+    "domain_sha256": {"$ref": "#/$defs/sha256"},
+    "edge_labels": {"$ref": "#/$defs/labelRows"},
+    "format_version": {"const": "attackweaver.observation-domain.v1"},
+    "graph_labels": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/graphLabel"}
+        }
+      ]
+    },
+    "llm_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "completion_cost_per_million_usd",
+        "pricing_asset_name",
+        "prompt_cost_per_million_usd",
+        "required"
+      ],
+      "properties": {
+        "completion_cost_per_million_usd": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "pricing_asset_name": {"type": ["string", "null"]},
+        "prompt_cost_per_million_usd": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "required": {"type": "boolean"}
+      }
+    },
+    "node_labels": {"$ref": "#/$defs/labelRows"},
+    "required_stages": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/text"}
+    },
+    "scenario_ids": {"$ref": "#/$defs/ids"},
+    "source_assets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file_sha256", "kind", "semantic_sha256"],
+        "properties": {
+          "file_sha256": {"$ref": "#/$defs/sha256"},
+          "kind": {
+            "enum": [
+              "ground_truth",
+              "edge_ground_truth",
+              "community_ground_truth",
+              "pricing"
+            ]
+          },
+          "semantic_sha256": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    },
+    "unit_id": {"$ref": "#/$defs/text"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "minLength": 1},
+    "ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/text"}
+    },
+    "graphLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["example_id", "label", "scenario_id", "source_asset_name"],
+      "properties": {
+        "example_id": {"$ref": "#/$defs/text"},
+        "label": {"type": "boolean"},
+        "scenario_id": {"$ref": "#/$defs/text"},
+        "source_asset_name": {"$ref": "#/$defs/text"}
+      }
+    },
+    "labelRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "scenario_id", "source_asset_name"],
+      "properties": {
+        "edge_id": {"$ref": "#/$defs/text"},
+        "node_id": {"$ref": "#/$defs/text"},
+        "label": {"type": "boolean"},
+        "scenario_id": {"$ref": "#/$defs/text"},
+        "source_asset_name": {"$ref": "#/$defs/text"}
+      },
+      "oneOf": [
+        {"required": ["edge_id"], "not": {"required": ["node_id"]}},
+        {"required": ["node_id"], "not": {"required": ["edge_id"]}}
+      ]
+    },
+    "labelRows": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/labelRow"}
+        }
+      ]
+    }
+  }
+}

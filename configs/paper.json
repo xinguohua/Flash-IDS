@@ -146,7 +146,17 @@
     "runs": 5,
     "seeds": [2026, 2027, 2028, 2029, 2030],
     "standard_deviation": "sample",
-    "sensitivity_dataset": "DARPA-E3-Trace",
+    "sensitivity_dataset": "E3-Trace",
+    "sensitivity_datasets": [
+      "E3-Theia",
+      "E3-Trace",
+      "E3-Cadets",
+      "E3-ClearScope",
+      "E5-Theia",
+      "E5-Cadets",
+      "OpTC",
+      "ATLAS"
+    ],
     "sweeps": {
       "gamma": [0.5, 0.75, 1.0, 1.5, 2.0],
       "lambda": [0.1, 0.2, 0.3, 0.4, 0.5],

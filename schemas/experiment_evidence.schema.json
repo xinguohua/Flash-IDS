@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/experiment_evidence.schema.json",
+  "title": "AttackWeaver focused RQ3/RQ4 raw experiment evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "domain_asset_name",
+    "domain_file_sha256",
+    "domain_output_id",
+    "domain_template_file_sha256",
+    "evaluation_domain",
+    "format_version",
+    "observations",
+    "producer_provenance",
+    "run_id",
+    "seed",
+    "spec_sha256"
+  ],
+  "properties": {
+    "domain_asset_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "domain_file_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "domain_output_id": {
+      "oneOf": [{"type": "null"}, {"type": "string", "minLength": 1}]
+    },
+    "domain_template_file_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "evaluation_domain": {
+      "$ref": "observation_domain.schema.json"
+    },
+    "format_version": {
+      "const": "attackweaver-experiment-evidence-v3"
+    },
+    "observations": {
+      "$ref": "paper_cell_evidence.schema.json#/properties/observations"
+    },
+    "producer_provenance": {
+      "$ref": "producer_provenance.schema.json"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "spec_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

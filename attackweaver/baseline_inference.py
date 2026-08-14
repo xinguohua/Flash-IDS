@@ -12,8 +12,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple, Union
 
 import torch
@@ -25,8 +26,16 @@ from .baseline_training import (
     load_baseline_checkpoint_manifest,
     load_report_embeddings,
 )
-from .baselines import APTCGLPBaseline, BaselineManifest, BaselineOutput
+from .baselines import (
+    APTCGLPBaseline,
+    BaselineManifest,
+    BaselineOutput,
+    ProvGSearcherBaseline,
+)
+from .community_pair_map import CommunityPairMapArtifact
 from .embedding import TransEEmbedder
+from .external_events import StrictJsonlEventSource
+from .graph import GraphBuildConfig
 from .pair_training import (
     GraphPairDataset,
     PairSplitManifest,
@@ -37,13 +46,37 @@ from .pair_training import (
     validate_pair_split,
 )
 from .pairs import GraphPairArtifact
-from .query import canonical_graph_dict, canonical_json_sha256, require_sha256
+from .pipeline import build_external_grounded_graph, simplify_grounded_graph
+from .query import (
+    QueryGraphArtifact,
+    canonical_graph_dict,
+    canonical_graph_sha256,
+    canonical_json_sha256,
+    require_sha256,
+)
+from .resource_monitor import StageResourceBook
+from .scenario_evaluation import GroundTruthArtifact
+from .simplification import SimplificationConfig
 
 
 PathLike = Union[str, Path]
-_PREDICTION_VERSION = "attackweaver.baseline-predictions.v1"
+_PREDICTION_VERSION = "attackweaver.baseline-predictions.v3"
 _METRICS_VERSION = "attackweaver.baseline-pair-metrics.v1"
 _PARTITIONS = ("train", "validation", "test")
+_SEED_SEMANTICS = "deterministic_inference_from_seeded_checkpoint"
+_SCENARIO_LINEAGE_KEYS = frozenset(
+    {
+        "audit_events",
+        "community_pair_map",
+        "graph_pairs",
+        "ground_truth",
+        "pair_split",
+        "parent_graph",
+        "query_artifact",
+        "query_artifact_semantic",
+        "report",
+    }
+)
 
 
 class BaselineInferenceError(RuntimeError):
@@ -51,10 +84,15 @@ class BaselineInferenceError(RuntimeError):
 
 
 def _file_sha256(path: PathLike) -> str:
+    source = Path(path)
     try:
-        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        digest = hashlib.sha256()
+        with source.open("rb") as handle:
+            for block in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(block)
+        return digest.hexdigest()
     except OSError as error:
-        raise BaselineInferenceError(f"cannot hash artifact {path}: {error}") from error
+        raise BaselineInferenceError(f"cannot hash artifact {source}: {error}") from error
 
 
 def _strict_json_text(payload: object) -> str:
@@ -286,9 +324,25 @@ class BaselinePredictionArtifact:
     require_paper_complete_checkpoint: bool
     forward_manifests: Mapping[str, Mapping[str, object]]
     records: Tuple[BaselinePairPrediction, ...]
+    stage_seconds: Mapping[str, float]
+    stage_resources: Mapping[str, Mapping[str, object]]
+    stage_intervals: Mapping[str, Mapping[str, int]]
+    execution_seed: int = 0
+    seed_semantics: str = _SEED_SEMANTICS
+    scenario_id: Optional[str] = None
+    scenario_dataset_id: Optional[str] = None
+    scenario_input_sha256: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "method", _text(self.method, "method"))
+        if (
+            isinstance(self.execution_seed, bool)
+            or not isinstance(self.execution_seed, int)
+            or self.execution_seed < 0
+        ):
+            raise ValueError("execution_seed must be a non-negative integer")
+        if self.seed_semantics != _SEED_SEMANTICS:
+            raise ValueError("unsupported baseline inference seed semantics")
         if self.partition not in _PARTITIONS:
             raise ValueError(f"partition must be one of {_PARTITIONS}")
         for name in (
@@ -343,6 +397,85 @@ class BaselinePredictionArtifact:
         if referenced != set(manifests):
             raise ValueError("prediction records and forward manifests must match exactly")
         object.__setattr__(self, "records", records)
+        if not isinstance(self.scenario_input_sha256, Mapping):
+            raise TypeError("scenario_input_sha256 must be a mapping")
+        scenario_hashes = {
+            _text(name, "scenario lineage name"): require_sha256(
+                value, f"scenario_input_sha256[{name!r}]"
+            )
+            for name, value in self.scenario_input_sha256.items()
+        }
+        if scenario_hashes:
+            if set(scenario_hashes) != _SCENARIO_LINEAGE_KEYS:
+                raise ValueError("scenario_input_sha256 has an invalid schema")
+            object.__setattr__(
+                self, "scenario_id", _text(self.scenario_id, "scenario_id")
+            )
+            object.__setattr__(
+                self,
+                "scenario_dataset_id",
+                _text(self.scenario_dataset_id, "scenario_dataset_id"),
+            )
+        elif self.scenario_id is not None or self.scenario_dataset_id is not None:
+            raise ValueError(
+                "scenario identity requires the complete scenario input lineage"
+            )
+        object.__setattr__(
+            self, "scenario_input_sha256", dict(sorted(scenario_hashes.items()))
+        )
+        expected_stages = (
+            {"partition", "search", "reconstruction"}
+            if self.method == "ProvG-Searcher"
+            else {"search"}
+        )
+        if not all(
+            isinstance(value, Mapping)
+            for value in (self.stage_seconds, self.stage_resources, self.stage_intervals)
+        ):
+            raise TypeError("baseline stage measurements must be mappings")
+        stage_names = set(self.stage_seconds)
+        if stage_names != set(self.stage_resources) or stage_names != set(self.stage_intervals):
+            raise ValueError("baseline stage seconds, resources, and intervals must align")
+        if stage_names and stage_names != expected_stages:
+            raise ValueError("baseline artifact contains non-native stage measurements")
+        seconds: Dict[str, float] = {}
+        resources: Dict[str, Mapping[str, object]] = {}
+        intervals: Dict[str, Mapping[str, int]] = {}
+        for name in sorted(stage_names):
+            duration = self.stage_seconds[name]
+            if (
+                isinstance(duration, bool)
+                or not isinstance(duration, (int, float))
+                or not math.isfinite(float(duration))
+                or duration < 0
+            ):
+                raise ValueError("baseline stage duration must be finite and non-negative")
+            resource = self.stage_resources[name]
+            interval = self.stage_intervals[name]
+            if not isinstance(resource, Mapping) or not isinstance(interval, Mapping):
+                raise TypeError("baseline stage resource/interval must be objects")
+            if set(interval) != {"ended_monotonic_ns", "started_monotonic_ns"}:
+                raise ValueError("baseline stage interval has an invalid schema")
+            started = interval["started_monotonic_ns"]
+            ended = interval["ended_monotonic_ns"]
+            if (
+                isinstance(started, bool)
+                or not isinstance(started, int)
+                or isinstance(ended, bool)
+                or not isinstance(ended, int)
+                or started < 0
+                or ended <= started
+            ):
+                raise ValueError("baseline stage interval must be increasing integers")
+            seconds[name] = float(duration)
+            resources[name] = dict(resource)
+            intervals[name] = {
+                "ended_monotonic_ns": ended,
+                "started_monotonic_ns": started,
+            }
+        object.__setattr__(self, "stage_seconds", dict(sorted(seconds.items())))
+        object.__setattr__(self, "stage_resources", dict(sorted(resources.items())))
+        object.__setattr__(self, "stage_intervals", dict(sorted(intervals.items())))
 
     def _content_dict(self) -> Dict[str, object]:
         return {
@@ -368,7 +501,19 @@ class BaselinePredictionArtifact:
             "forward_manifests": {
                 key: dict(value) for key, value in self.forward_manifests.items()
             },
+            "execution_seed": self.execution_seed,
             "records": [record.to_dict() for record in self.records],
+            "scenario_dataset_id": self.scenario_dataset_id,
+            "scenario_id": self.scenario_id,
+            "scenario_input_sha256": dict(self.scenario_input_sha256),
+            "seed_semantics": self.seed_semantics,
+            "stage_intervals": {
+                key: dict(value) for key, value in self.stage_intervals.items()
+            },
+            "stage_resources": {
+                key: dict(value) for key, value in self.stage_resources.items()
+            },
+            "stage_seconds": dict(self.stage_seconds),
         }
 
     @property
@@ -398,7 +543,15 @@ class BaselinePredictionArtifact:
             "report_embedding_file_sha256",
             "require_paper_complete_checkpoint",
             "forward_manifests",
+            "execution_seed",
             "records",
+            "scenario_dataset_id",
+            "scenario_id",
+            "scenario_input_sha256",
+            "seed_semantics",
+            "stage_intervals",
+            "stage_resources",
+            "stage_seconds",
         }
         _exact_keys(payload, expected, "baseline prediction artifact")
         if payload["schema_version"] != _PREDICTION_VERSION:
@@ -430,6 +583,14 @@ class BaselinePredictionArtifact:
             records=tuple(
                 BaselinePairPrediction.from_dict(row) for row in payload["records"]
             ),
+            execution_seed=payload["execution_seed"],
+            seed_semantics=payload["seed_semantics"],
+            scenario_id=payload["scenario_id"],
+            scenario_dataset_id=payload["scenario_dataset_id"],
+            scenario_input_sha256=payload["scenario_input_sha256"],
+            stage_intervals=payload["stage_intervals"],
+            stage_resources=payload["stage_resources"],
+            stage_seconds=payload["stage_seconds"],
         )
         if payload["artifact_sha256"] != artifact.artifact_sha256:
             raise ValueError("baseline prediction artifact_sha256 mismatch")
@@ -585,6 +746,300 @@ def _records_from_batch(
     return tuple(records)
 
 
+_SIMPLIFICATION_CONFIG_KEYS = (
+    "compress_isomorphic_components",
+    "gih_iterations",
+    "initialization_attribute_values",
+    "maintenance_relations",
+    "merge_functionally_equivalent_nodes",
+    "minor_attribute_keys",
+    "protected_node_ids",
+    "prune_self_loops",
+    "read_only_initialization_relations",
+    "remove_isolated_nodes",
+    "remove_read_only_initialization",
+)
+
+
+def _rq6_simplification_config(value: object) -> SimplificationConfig:
+    """Decode the exact JSON policy signed into a community-pair map."""
+
+    if not isinstance(value, Mapping):
+        raise BaselineInferenceError("RQ6 simplification config must be an object")
+    try:
+        _exact_keys(value, _SIMPLIFICATION_CONFIG_KEYS, "RQ6 simplification config")
+        sequence_fields = (
+            "maintenance_relations",
+            "minor_attribute_keys",
+            "protected_node_ids",
+            "read_only_initialization_relations",
+        )
+        for name in sequence_fields:
+            if not isinstance(value[name], list):
+                raise TypeError(f"{name} must be an array")
+        raw_initialization = value["initialization_attribute_values"]
+        if not isinstance(raw_initialization, Mapping):
+            raise TypeError("initialization_attribute_values must be an object")
+        initialization = {}
+        for name, values in raw_initialization.items():
+            if not isinstance(values, list):
+                raise TypeError(
+                    "initialization_attribute_values entries must be arrays"
+                )
+            initialization[name] = frozenset(values)
+        config = SimplificationConfig(
+            maintenance_relations=frozenset(value["maintenance_relations"]),
+            prune_self_loops=value["prune_self_loops"],
+            merge_functionally_equivalent_nodes=value[
+                "merge_functionally_equivalent_nodes"
+            ],
+            minor_attribute_keys=frozenset(value["minor_attribute_keys"]),
+            remove_read_only_initialization=value[
+                "remove_read_only_initialization"
+            ],
+            read_only_initialization_relations=frozenset(
+                value["read_only_initialization_relations"]
+            ),
+            initialization_attribute_values=initialization,
+            remove_isolated_nodes=value["remove_isolated_nodes"],
+            compress_isomorphic_components=value[
+                "compress_isomorphic_components"
+            ],
+            protected_node_ids=frozenset(value["protected_node_ids"]),
+            gih_iterations=value["gih_iterations"],
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise BaselineInferenceError(
+            f"invalid RQ6 simplification config: {error}"
+        ) from error
+    if config.to_dict() != dict(value):
+        raise BaselineInferenceError(
+            "RQ6 simplification config is not in canonical normalized form"
+        )
+    return config
+
+
+def _rq6_scenario_lineage(
+    *,
+    dataset: GraphPairDataset,
+    selected_pairs: Sequence[GraphPairArtifact],
+    pair_split_path: PathLike,
+    ground_truth_path: PathLike,
+    report_path: PathLike,
+    query_artifact_path: PathLike,
+    events_path: PathLike,
+    community_pair_map_path: PathLike,
+) -> Tuple[str, str, Mapping[str, str]]:
+    """Validate that an RQ6 test split is derived from one scenario bundle."""
+
+    ground_truth_file = Path(ground_truth_path)
+    report_file = Path(report_path)
+    query_file = Path(query_artifact_path)
+    events_file = Path(events_path)
+    community_file = Path(community_pair_map_path)
+    pair_split_file = Path(pair_split_path)
+    try:
+        ground_truth = GroundTruthArtifact.from_json(
+            ground_truth_file.read_text(encoding="utf-8")
+        )
+        query_artifact = QueryGraphArtifact.from_json(
+            query_file.read_text(encoding="utf-8")
+        )
+        community = CommunityPairMapArtifact.from_json(
+            community_file.read_text(encoding="utf-8")
+        )
+        report_text = report_file.read_text(encoding="utf-8")
+    except (OSError, UnicodeError, TypeError, ValueError) as error:
+        raise BaselineInferenceError(
+            f"cannot load verified RQ6 scenario provenance: {error}"
+        ) from error
+    if not report_text.strip():
+        raise BaselineInferenceError("RQ6 scenario report must contain text")
+
+    report_sha256 = _file_sha256(report_file)
+    query_sha256 = _file_sha256(query_file)
+    events_sha256 = _file_sha256(events_file)
+    ground_truth_sha256 = _file_sha256(ground_truth_file)
+    community_sha256 = _file_sha256(community_file)
+    pair_split_sha256 = _file_sha256(pair_split_file)
+    if query_artifact.report_sha256 != report_sha256:
+        raise BaselineInferenceError(
+            "RQ6 query artifact is derived from a different report"
+        )
+    if query_artifact.audit_sha256 != events_sha256:
+        raise BaselineInferenceError(
+            "RQ6 query artifact is derived from a different audit-event stream"
+        )
+    if (community.scenario_id, community.dataset_id) != (
+        ground_truth.scenario_id,
+        ground_truth.dataset_id,
+    ):
+        raise BaselineInferenceError(
+            "RQ6 community map and ground truth identify different scenarios"
+        )
+    if community.ground_truth_sha256 != ground_truth.artifact_sha256:
+        raise BaselineInferenceError("RQ6 community map binds different ground truth")
+    if community.query_artifact_sha256 != query_artifact.artifact_sha256:
+        raise BaselineInferenceError("RQ6 community map binds a different query artifact")
+    if community.reviewed_query_graph_sha256 != query_artifact.graph_sha256:
+        raise BaselineInferenceError(
+            "RQ6 community map binds a different reviewed query graph"
+        )
+    if community.query_graph_sha256 != query_artifact.graph_sha256:
+        raise BaselineInferenceError("RQ6 community map binds a different query graph")
+    if "query_perturbation" in community.source_sha256:
+        raise BaselineInferenceError("RQ6 baseline cannot consume a perturbed query")
+    if community.graph_pair_file_sha256 != dataset.manifest.file_sha256:
+        raise BaselineInferenceError("RQ6 community map binds a different graph-pair file")
+    expected_source_files = {
+        "audit_events": events_sha256,
+        "graph_pairs": dataset.manifest.file_sha256,
+        "ground_truth": ground_truth_sha256,
+        "pair_split": pair_split_sha256,
+        "query_artifact": query_sha256,
+    }
+    for name, expected in expected_source_files.items():
+        if community.source_sha256.get(name) != expected:
+            raise BaselineInferenceError(
+                f"RQ6 community map binds a different {name} source"
+            )
+
+    labels = ground_truth.graph_pair_labels
+    if labels is None:
+        raise BaselineInferenceError("RQ6 ground truth lacks graph-pair labels")
+    selected_by_id = {pair.manifest.pair_id: pair for pair in selected_pairs}
+    if set(labels) != set(selected_by_id):
+        raise BaselineInferenceError(
+            "RQ6 ground-truth graph labels must exactly cover the selected test split"
+        )
+    if any(
+        labels[pair_id] is not pair.manifest.label
+        for pair_id, pair in selected_by_id.items()
+    ):
+        raise BaselineInferenceError("RQ6 graph-pair labels differ from ground truth")
+    community_by_id = {binding.pair_id: binding for binding in community.bindings}
+    if set(community_by_id) != set(selected_by_id):
+        raise BaselineInferenceError(
+            "RQ6 community map must exactly cover the selected test split"
+        )
+    for pair_id, pair in selected_by_id.items():
+        binding = community_by_id[pair_id]
+        if binding.pair_sha256 != pair.pair_sha256 or binding.label is not labels[pair_id]:
+            raise BaselineInferenceError(
+                f"RQ6 community binding differs from graph pair {pair_id!r}"
+            )
+
+    graph_payload = community.graph_build_config
+    if "node_attributes" in community.source_sha256:
+        raise BaselineInferenceError(
+            "RQ6 community map uses node attributes that are not bound as a "
+            "baseline scenario input"
+        )
+    try:
+        graph_config = GraphBuildConfig(
+            namespace=graph_payload["namespace"],
+            prune_self_loops=graph_payload["prune_self_loops"],
+            maintenance_relations=frozenset(graph_payload["maintenance_relations"]),
+            relation_directions=graph_payload["relation_directions"],
+            default_direction=graph_payload["default_direction"],
+        )
+        grounded = build_external_grounded_graph(
+            StrictJsonlEventSource(events_file), graph_config
+        )
+    except (KeyError, TypeError, ValueError, OSError) as error:
+        raise BaselineInferenceError(
+            f"cannot rebuild the RQ6 parent provenance graph: {error}"
+        ) from error
+    try:
+        simplification = community.simplification
+        if not isinstance(simplification, Mapping) or set(simplification) != {
+            "config",
+            "enabled",
+            "manifest",
+        }:
+            raise BaselineInferenceError(
+                "RQ6 community map has an invalid simplification contract"
+            )
+        enabled = simplification["enabled"]
+        if not isinstance(enabled, bool):
+            raise BaselineInferenceError(
+                "RQ6 simplification enabled flag must be boolean"
+            )
+        if enabled:
+            config = _rq6_simplification_config(simplification["config"])
+            simplified, manifest = simplify_grounded_graph(grounded, config)
+            expected_manifest = simplification["manifest"]
+            if not isinstance(expected_manifest, Mapping) or manifest.to_dict() != dict(
+                expected_manifest
+            ):
+                raise BaselineInferenceError(
+                    "RQ6 rebuilt simplification manifest differs from the community map"
+                )
+            parent_graph_sha256 = canonical_graph_sha256(simplified.graph)
+        else:
+            if simplification["config"] is not None or simplification["manifest"] is not None:
+                raise BaselineInferenceError(
+                    "disabled RQ6 simplification must use null config and manifest"
+                )
+            parent_graph_sha256 = canonical_graph_sha256(grounded.graph)
+        if parent_graph_sha256 != community.provenance_graph_sha256:
+            raise BaselineInferenceError(
+                "RQ6 rebuilt parent graph differs from the community map"
+            )
+    finally:
+        if grounded.external_store is not None:
+            grounded.external_store.close()
+
+    for pair in selected_pairs:
+        manifest = pair.manifest
+        if manifest.pair_kind != "report_derived":
+            raise BaselineInferenceError(
+                "RQ6 test split may contain only reviewed report-derived pairs"
+            )
+        if manifest.query_artifact_sha256 != query_artifact.artifact_sha256:
+            raise BaselineInferenceError(
+                f"RQ6 graph pair {manifest.pair_id!r} binds a different query artifact"
+            )
+        if manifest.query_graph_sha256 != query_artifact.graph_sha256:
+            raise BaselineInferenceError(
+                f"RQ6 graph pair {manifest.pair_id!r} binds a different query graph"
+            )
+        if manifest.query_source_sha256 != report_sha256:
+            raise BaselineInferenceError(
+                f"RQ6 graph pair {manifest.pair_id!r} binds a different report"
+            )
+        if manifest.candidate_source_sha256 != events_sha256:
+            raise BaselineInferenceError(
+                f"RQ6 graph pair {manifest.pair_id!r} binds different audit events"
+            )
+        if (
+            manifest.candidate_parent_graph_sha256 != parent_graph_sha256
+            or manifest.candidate_parent_graph_sha256
+            != community.provenance_graph_sha256
+        ):
+            raise BaselineInferenceError(
+                f"RQ6 graph pair {manifest.pair_id!r} binds a different parent graph"
+            )
+
+    return (
+        ground_truth.scenario_id,
+        ground_truth.dataset_id,
+        MappingProxyType(
+            {
+                "audit_events": events_sha256,
+                "community_pair_map": community_sha256,
+                "graph_pairs": dataset.manifest.file_sha256,
+                "ground_truth": ground_truth_sha256,
+                "pair_split": pair_split_sha256,
+                "parent_graph": parent_graph_sha256,
+                "query_artifact": query_sha256,
+                "query_artifact_semantic": query_artifact.artifact_sha256,
+                "report": report_sha256,
+            }
+        ),
+    )
+
+
 def predict_baseline_from_pairs(
     *,
     pair_jsonl_path: PathLike,
@@ -597,6 +1052,13 @@ def predict_baseline_from_pairs(
     batch_size: int = 20,
     device: str = "cpu",
     require_paper_complete_checkpoint: bool = True,
+    stage_resource_book: Optional[StageResourceBook] = None,
+    execution_seed: Optional[int] = None,
+    scenario_ground_truth_path: Optional[PathLike] = None,
+    scenario_report_path: Optional[PathLike] = None,
+    scenario_query_artifact_path: Optional[PathLike] = None,
+    scenario_events_path: Optional[PathLike] = None,
+    scenario_community_pair_map_path: Optional[PathLike] = None,
 ) -> BaselinePredictionArtifact:
     """Execute one verified baseline on an explicitly selected pair partition."""
 
@@ -610,6 +1072,24 @@ def predict_baseline_from_pairs(
         else Path(str(baseline_checkpoint_path) + ".manifest.json")
     )
     checkpoint_manifest = load_baseline_checkpoint_manifest(manifest_path)
+    checkpoint_seed = checkpoint_manifest.training_config["seed"]
+    if (
+        isinstance(checkpoint_seed, bool)
+        or not isinstance(checkpoint_seed, int)
+        or checkpoint_seed < 0
+    ):
+        raise BaselineInferenceError("checkpoint training seed is invalid")
+    effective_seed = checkpoint_seed if execution_seed is None else execution_seed
+    if (
+        isinstance(effective_seed, bool)
+        or not isinstance(effective_seed, int)
+        or effective_seed < 0
+    ):
+        raise ValueError("execution_seed must be a non-negative integer")
+    if effective_seed != checkpoint_seed:
+        raise BaselineInferenceError(
+            "requested inference seed differs from the checkpoint training seed"
+        )
     transe_sha256 = _verify_upstream_contract(
         dataset, split, transe_checkpoint_path, checkpoint_manifest
     )
@@ -617,6 +1097,36 @@ def predict_baseline_from_pairs(
     if not selected_hashes:
         raise BaselineInferenceError(f"selected {partition} partition is empty")
     selected_pairs = tuple(dataset.by_hash[value] for value in selected_hashes)
+    scenario_paths = (
+        scenario_ground_truth_path,
+        scenario_report_path,
+        scenario_query_artifact_path,
+        scenario_events_path,
+        scenario_community_pair_map_path,
+    )
+    if any(value is not None for value in scenario_paths) and not all(
+        value is not None for value in scenario_paths
+    ):
+        raise ValueError("RQ6 scenario provenance inputs must be supplied together")
+    scenario_id = None
+    scenario_dataset_id = None
+    scenario_input_sha256: Mapping[str, str] = {}
+    if all(value is not None for value in scenario_paths):
+        assert scenario_ground_truth_path is not None
+        assert scenario_report_path is not None
+        assert scenario_query_artifact_path is not None
+        assert scenario_events_path is not None
+        assert scenario_community_pair_map_path is not None
+        scenario_id, scenario_dataset_id, scenario_input_sha256 = _rq6_scenario_lineage(
+            dataset=dataset,
+            selected_pairs=selected_pairs,
+            pair_split_path=split_manifest_path,
+            ground_truth_path=scenario_ground_truth_path,
+            report_path=scenario_report_path,
+            query_artifact_path=scenario_query_artifact_path,
+            events_path=scenario_events_path,
+            community_pair_map_path=scenario_community_pair_map_path,
+        )
 
     training_dtype = checkpoint_manifest.training_config["dtype"]
     dtype = {"float32": torch.float32, "float64": torch.float64}[training_dtype]
@@ -667,10 +1177,16 @@ def predict_baseline_from_pairs(
     records = []
     forward_manifests: Dict[str, Mapping[str, object]] = {}
     model.eval()
-    with torch.no_grad():
-        for start in range(0, len(selected_pairs), batch_size):
-            pair_batch = selected_pairs[start : start + batch_size]
-            tensor_batch = tensorized[start : start + batch_size]
+    batches = tuple(
+        (
+            selected_pairs[start : start + batch_size],
+            tensorized[start : start + batch_size],
+        )
+        for start in range(0, len(selected_pairs), batch_size)
+    )
+
+    def execute_batches() -> None:
+        for pair_batch, tensor_batch in batches:
             collated = collate_graph_pairs(
                 tensor_batch, expected_pairs=len(tensor_batch)
             )
@@ -693,6 +1209,70 @@ def predict_baseline_from_pairs(
             )
             records.extend(_records_from_batch(pair_batch, output))
 
+    with torch.no_grad():
+        if stage_resource_book is not None and isinstance(
+            model, ProvGSearcherBaseline
+        ):
+            collated_batches = tuple(
+                collate_graph_pairs(
+                    tensor_batch, expected_pairs=len(tensor_batch)
+                )
+                for _, tensor_batch in batches
+            )
+            with stage_resource_book.measure("partition"):
+                partitions = tuple(
+                    model.partition_phase(collated.provenance)
+                    for collated in collated_batches
+                )
+            with stage_resource_book.measure("search"):
+                search_states = tuple(
+                    tuple(
+                        value.detach().cpu()
+                        for value in model.search_phase(
+                            collated.query, collated.provenance
+                        )
+                    )
+                    for collated in collated_batches
+                )
+            with stage_resource_book.measure("reconstruction"):
+                for (pair_batch, _), collated, components, search_state in zip(
+                    batches, collated_batches, partitions, search_states
+                ):
+                    output = model.reconstruction_phase(
+                        collated.query,
+                        collated.provenance,
+                        components,
+                        tuple(value.to(target) for value in search_state),
+                    )
+                    forward_manifests[output.manifest.manifest_sha256] = (
+                        output.manifest.to_dict()
+                    )
+                    records.extend(_records_from_batch(pair_batch, output))
+        elif stage_resource_book is not None:
+            with stage_resource_book.measure("search"):
+                execute_batches()
+        else:
+            execute_batches()
+
+    stage_resources = (
+        {} if stage_resource_book is None else stage_resource_book.to_dict()
+    )
+    stage_intervals = (
+        {}
+        if stage_resource_book is None
+        else {
+            name: {
+                "ended_monotonic_ns": interval[1],
+                "started_monotonic_ns": interval[0],
+            }
+            for name, interval in stage_resource_book.monotonic_intervals.items()
+        }
+    )
+    stage_seconds = {
+        name: float(payload["elapsed_seconds"])
+        for name, payload in stage_resources.items()
+    }
+
     artifact = BaselinePredictionArtifact(
         method=checkpoint_manifest.method,
         partition=partition,
@@ -710,6 +1290,14 @@ def predict_baseline_from_pairs(
         require_paper_complete_checkpoint=require_paper_complete_checkpoint,
         forward_manifests=forward_manifests,
         records=tuple(records),
+        stage_intervals=stage_intervals,
+        stage_resources=stage_resources,
+        stage_seconds=stage_seconds,
+        execution_seed=effective_seed,
+        seed_semantics=_SEED_SEMANTICS,
+        scenario_id=scenario_id,
+        scenario_dataset_id=scenario_dataset_id,
+        scenario_input_sha256=scenario_input_sha256,
     )
     if tuple(record.pair_sha256 for record in artifact.records) != selected_hashes:
         raise BaselineInferenceError("prediction record ordering differs from split")

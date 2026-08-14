@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attackweaver.dev/schemas/paper_point_execution.schema.json",
+  "title": "AttackWeaver first-party paper-point execution recipe",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "domain",
+    "final",
+    "format_version",
+    "ground_truth",
+    "operation",
+    "pricing",
+    "pricing_source_document",
+    "recipe_sha256",
+    "request_assets",
+    "source_tree",
+    "spec_sha256",
+    "stages"
+  ],
+  "properties": {
+    "format_version": {"const": "attackweaver.paper-point-execution.v1"},
+    "spec_sha256": {"$ref": "#/$defs/sha256"},
+    "recipe_sha256": {"$ref": "#/$defs/sha256"},
+    "operation": {
+      "enum": [
+        "graph_matching",
+        "edge_explanation",
+        "component_ablation",
+        "sensitivity",
+        "runtime_scalability",
+        "reconstruction_backend",
+        "adversarial_robustness"
+      ]
+    },
+    "request_assets": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/text"}
+    },
+    "source_tree": {"$ref": "#/$defs/requestAssetBinding"},
+    "domain": {"$ref": "#/$defs/logicalBinding"},
+    "ground_truth": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/logicalBinding"}
+    },
+    "pricing": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/logicalBinding"}]
+    },
+    "pricing_source_document": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/requestAssetBinding"}]
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["commands", "name"],
+        "properties": {
+          "name": {"type": ["string", "null"], "minLength": 1},
+          "commands": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"$ref": "#/$defs/command"}
+          }
+        }
+      }
+    },
+    "final": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "derive_community_from_hunts",
+        "explanations",
+        "hunt_results",
+        "predictions"
+      ],
+      "properties": {
+        "derive_community_from_hunts": {"type": "boolean"},
+        "explanations": {"$ref": "#/$defs/outputIds"},
+        "hunt_results": {"$ref": "#/$defs/outputIds"},
+        "predictions": {"$ref": "#/$defs/outputIds"}
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "minLength": 1},
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+    },
+    "logicalBinding": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["asset_name", "request_asset"],
+          "properties": {
+            "asset_name": {"$ref": "#/$defs/text"},
+            "request_asset": {"$ref": "#/$defs/text"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["asset_name", "output"],
+          "properties": {
+            "asset_name": {"$ref": "#/$defs/text"},
+            "output": {"$ref": "#/$defs/text"}
+          }
+        }
+      ]
+    },
+    "requestAssetBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request_asset"],
+      "properties": {
+        "request_asset": {"$ref": "#/$defs/text"}
+      }
+    },
+    "argument": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["asset"],
+          "properties": {"asset": {"$ref": "#/$defs/text"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["literal"],
+          "properties": {"literal": {"$ref": "#/$defs/text"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["output"],
+          "properties": {"output": {"$ref": "#/$defs/text"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["point"],
+          "properties": {
+            "point": {
+              "enum": [
+                "condition",
+                "method",
+                "rq",
+                "run_id",
+                "scenario_id",
+                "seed",
+                "table",
+                "unit_id"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "role", "scenario_id"],
+      "properties": {
+        "path": {"$ref": "#/$defs/path"},
+        "role": {
+          "enum": [
+            "auxiliary",
+            "baseline_prediction",
+            "community_pair_map",
+            "explanation",
+            "explanation_batch",
+            "graph_pairs",
+            "ground_truth",
+            "hunt_result",
+            "matcher_prediction",
+            "observation_domain",
+            "observation_domain_fragment",
+            "pair_split",
+            "prediction",
+            "usage_trace_directory"
+          ]
+        },
+        "scenario_id": {"type": ["string", "null"], "minLength": 1}
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arguments",
+        "command_id",
+        "outputs",
+        "source_asset",
+        "subcommand",
+        "timeout_seconds"
+      ],
+      "properties": {
+        "arguments": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/argument"}
+        },
+        "command_id": {"$ref": "#/$defs/text"},
+        "outputs": {
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/output"}
+        },
+        "source_asset": {"$ref": "#/$defs/text"},
+        "subcommand": {
+          "enum": [
+            "adapt-matcher-prediction",
+            "adapt-baseline-prediction",
+            "apply-benign-camouflage",
+            "apply-ioc-dilution",
+            "explain-pair",
+            "explain-split",
+            "hunt",
+            "ingest-release",
+            "materialize-community-domain",
+            "materialize-community-pair-map",
+            "merge-observation-domains",
+            "predict-baseline",
+            "predict-matcher"
+          ]
+        },
+        "timeout_seconds": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "outputIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/text"}
+    }
+  }
+}

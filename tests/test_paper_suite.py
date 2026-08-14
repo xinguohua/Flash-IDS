@@ -35,7 +35,7 @@ EXPECTED_COUNTS = {
     "RQ1": 240,  # 8 datasets x 6 methods x 5 runs
     "RQ2": 80,  # 4 families x 4 explainers x 5 runs
     "RQ3": 75,  # 11 table variants + 4 CF1 variants, each x 5 runs
-    "RQ4": 500,  # 4 datasets x 5 parameters x 5 values x 5 runs
+    "RQ4": 1000,  # 8 release views x 5 parameters x 5 values x 5 runs
     "RQ5": 150,  # 4 families x 6 methods x 5 + 6 scales x 5
     "RQ6": 650,  # 26 scenarios x 5 methods x 5 runs
     "RQ7": 25,  # 5 perturbation conditions x 5 runs
@@ -61,7 +61,7 @@ def _copy_inputs(destination: Path) -> None:
 
 def test_complete_matrix_has_exact_paper_point_counts(plan: PaperSuitePlan) -> None:
     assert dict(plan.counts_by_rq) == EXPECTED_COUNTS
-    assert len(plan.points) == sum(EXPECTED_COUNTS.values()) == 1720
+    assert len(plan.points) == sum(EXPECTED_COUNTS.values()) == 2220
     assert len({point.run_id for point in plan.points}) == len(plan.points)
 
 
@@ -129,12 +129,12 @@ def test_rq4_covers_main_and_promised_website_sensitivity_grids(
     plan: PaperSuitePlan,
 ) -> None:
     rq4 = _rq(plan, "RQ4")
-    assert len(rq4) == 500
+    assert len(rq4) == 1000
     assert {point.unit_id for point in rq4} == set(SENSITIVITY_DATASETS)
     assert sum(point.table == "fig:param_analysis" for point in rq4) == 125
     assert sum(
         point.table == "website:hyperparameter-sensitivity" for point in rq4
-    ) == 375
+    ) == 875
 
     expected_conditions = {
         f"{parameter}={value}"
@@ -348,4 +348,3 @@ def test_run_id_binds_metrics_and_entrypoint() -> None:
 def test_module_syntax_is_python_39_compatible() -> None:
     source = (ROOT / "attackweaver/paper_suite.py").read_text(encoding="utf-8")
     ast.parse(source, filename="paper_suite.py", feature_version=(3, 9))
-

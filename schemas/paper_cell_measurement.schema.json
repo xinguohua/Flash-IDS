@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attackweaver.dev/schemas/paper_cell_measurement.schema.json",
+  "title": "AttackWeaver verified paper-cell measurement",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "assets_manifest_sha256",
+    "evidence_path",
+    "evidence_sha256",
+    "environment_snapshot",
+    "format_version",
+    "input_asset_sha256",
+    "metrics",
+    "request_path",
+    "request_sha256",
+    "route_id",
+    "routing_manifest_sha256",
+    "run_id",
+    "spec_sha256"
+  ],
+  "properties": {
+    "assets_manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "evidence_path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+    },
+    "evidence_sha256": {"$ref": "#/$defs/sha256"},
+    "environment_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "snapshot_sha256"],
+      "properties": {
+        "file": {"$ref": "#/$defs/file_binding"},
+        "snapshot_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "format_version": {"const": "attackweaver.paper-cell-measurement.v5"},
+    "input_asset_sha256": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/sha256"}
+    },
+    "metrics": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"type": "number"}
+    },
+    "request_path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+    },
+    "request_sha256": {"$ref": "#/$defs/sha256"},
+    "route_id": {"type": "string", "minLength": 1},
+    "routing_manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "run_id": {"type": "string", "minLength": 1},
+    "spec_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "file_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes", "path", "sha256"],
+      "properties": {
+        "bytes": {"type": "integer", "minimum": 0},
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

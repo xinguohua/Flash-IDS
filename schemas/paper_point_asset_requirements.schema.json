@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attackweaver.dev/schemas/paper_point_asset_requirements.schema.json",
+  "title": "AttackWeaver paper-point asset requirements",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "plan_sha256", "points"],
+  "properties": {
+    "format_version": {"const": "attackweaver.paper-point-asset-requirements.v1"},
+    "plan_sha256": {"$ref": "#/$defs/sha256"},
+    "points": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["coordinates", "point_roles", "scenario_contract", "timeout_seconds"],
+        "properties": {
+          "coordinates": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["condition", "method", "rq", "scenario_id", "seed", "table", "unit_id"],
+            "properties": {
+              "condition": {"$ref": "#/$defs/text"},
+              "method": {"$ref": "#/$defs/text"},
+              "rq": {"enum": ["RQ1", "RQ2", "RQ3", "RQ4", "RQ5", "RQ6", "RQ7"]},
+              "scenario_id": {"type": ["string", "null"]},
+              "seed": {"type": "integer", "minimum": 0},
+              "table": {"$ref": "#/$defs/text"},
+              "unit_id": {"$ref": "#/$defs/text"}
+            }
+          },
+          "point_roles": {"$ref": "#/$defs/textArray"},
+          "scenario_contract": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["allowed_scenario_ids", "coverage", "scenario_roles"],
+            "properties": {
+              "allowed_scenario_ids": {"$ref": "#/$defs/textArray"},
+              "coverage": {"enum": ["exact", "single"]},
+              "scenario_roles": {"$ref": "#/$defs/textArray"}
+            }
+          },
+          "timeout_seconds": {"type": "null"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "minLength": 1},
+    "textArray": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/text"}
+    }
+  }
+}

@@ -13,7 +13,9 @@ from typing import Any, Mapping, Optional, Sequence, Union
 import torch
 
 from .backends import BackendResponseError
+from .json_protocol import StrictJSONObjectError, parse_strict_json_object
 from .lora_training import (
+    RUNTIME_PROMPT_FORMAT,
     TRAINING_MANIFEST_NAME,
     TRAINING_MANIFEST_SCHEMA_VERSION,
 )
@@ -24,6 +26,11 @@ from .reasoning import (
     PathExtensionCandidate,
     ReasoningPath,
 )
+from .usage_tracing import UsageTraceRecord, UsageTraceRecorder
+
+
+PAPER_BASE_MODEL_ID = "Qwen/Qwen2.5-14B"
+PAPER_BASE_MODEL_REVISION = "97e1e76335b7017d8f67c08a19d103c0504298c9"
 
 
 class LocalBackendError(RuntimeError):
@@ -115,9 +122,37 @@ def _load_verified_manifest(adapter_path: Union[str, Path]) -> tuple[Path, Mappi
     if manifest.get("status") != "complete":
         raise LocalBackendError("adapter manifest is not marked complete")
     base_model = manifest.get("base_model")
+    corpus = manifest.get("corpus")
+    training_contract = manifest.get("training_contract")
     artifacts = manifest.get("artifacts")
-    if not isinstance(base_model, dict) or not isinstance(artifacts, list) or not artifacts:
-        raise LocalBackendError("adapter manifest lacks base-model or artifact metadata")
+    if (
+        not isinstance(base_model, dict)
+        or not isinstance(corpus, dict)
+        or not isinstance(training_contract, dict)
+        or not isinstance(artifacts, list)
+        or not artifacts
+    ):
+        raise LocalBackendError(
+            "adapter manifest lacks base-model, corpus, protocol, or artifact metadata"
+        )
+    runtime_protocol = corpus.get("runtime_protocol")
+    if (
+        training_contract.get("prompt_format") != RUNTIME_PROMPT_FORMAT
+        or not isinstance(runtime_protocol, dict)
+        or runtime_protocol.get("format") != RUNTIME_PROMPT_FORMAT
+        or isinstance(runtime_protocol.get("records"), bool)
+        or not isinstance(runtime_protocol.get("records"), int)
+        or runtime_protocol["records"] <= 0
+        or not isinstance(runtime_protocol.get("sha256"), str)
+        or len(runtime_protocol["sha256"]) != 64
+        or any(
+            character not in "0123456789abcdef"
+            for character in runtime_protocol["sha256"]
+        )
+    ):
+        raise LocalBackendError(
+            "adapter was not trained with the bound AttackWeaver chat/JSON protocol"
+        )
     for item in artifacts:
         if not isinstance(item, dict) or set(item) != {"path", "bytes", "sha256"}:
             raise LocalBackendError("adapter artifact manifest has an invalid schema")
@@ -141,25 +176,49 @@ def _load_verified_manifest(adapter_path: Union[str, Path]) -> tuple[Path, Mappi
     return resolved, manifest
 
 
-def _strict_json_object(text: str) -> Mapping[str, object]:
-    if not isinstance(text, str):
-        raise BackendResponseError("backend returned no textual JSON response")
+def load_verified_adapter_manifest(
+    manifest_path: Union[str, Path], *, require_paper_model: bool = True
+) -> tuple[Path, Mapping[str, object]]:
+    """Verify an adapter through its request-bound training-manifest file.
 
-    def reject_duplicates(pairs: Sequence[tuple[str, object]]) -> dict[str, object]:
-        result: dict[str, object] = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError(f"duplicate JSON key: {key}")
-            result[key] = value
-        return result
+    Canonical paper recipes bind the manifest as a regular input asset instead
+    of passing an unhashable directory.  The signed manifest in turn binds
+    every root-level adapter/tokenizer file by size and SHA-256.
+    """
 
+    path = Path(manifest_path).expanduser()
+    if ".." in path.parts:
+        raise LocalBackendError("adapter manifest path cannot contain parent traversal")
+    _reject_symlink_components(path)
     try:
-        payload = json.loads(text, object_pairs_hook=reject_duplicates)
-    except (json.JSONDecodeError, ValueError) as exc:
+        resolved = path.resolve(strict=True)
+    except OSError as exc:
+        raise LocalBackendError(f"adapter manifest path does not exist: {exc}") from exc
+    if (
+        not resolved.is_file()
+        or resolved.is_symlink()
+        or resolved.name != TRAINING_MANIFEST_NAME
+    ):
+        raise LocalBackendError(
+            f"adapter manifest must be a regular {TRAINING_MANIFEST_NAME} file"
+        )
+    adapter_root, manifest = _load_verified_manifest(resolved.parent)
+    if adapter_root / TRAINING_MANIFEST_NAME != resolved:
+        raise LocalBackendError("adapter manifest does not identify its verified root")
+    if require_paper_model:
+        base_model = manifest.get("base_model")
+        if not isinstance(base_model, Mapping) or base_model.get("id") != PAPER_BASE_MODEL_ID:
+            raise LocalBackendError("paper adapter is not based on Qwen2.5-14B")
+        if base_model.get("revision") != PAPER_BASE_MODEL_REVISION:
+            raise LocalBackendError("paper adapter uses an unpinned Qwen2.5-14B revision")
+    return adapter_root, manifest
+
+
+def _strict_json_object(text: str) -> Mapping[str, object]:
+    try:
+        return parse_strict_json_object(text)
+    except StrictJSONObjectError as exc:
         raise BackendResponseError("backend response is not strict JSON") from exc
-    if not isinstance(payload, dict):
-        raise BackendResponseError("backend response must be a JSON object")
-    return payload
 
 
 class TransformersLoraBackend:
@@ -183,6 +242,7 @@ class TransformersLoraBackend:
         base_model_revision: Optional[str] = None,
         device: Optional[Union[str, torch.device]] = None,
         torch_dtype: Optional[torch.dtype] = None,
+        usage_trace_dir: Optional[Union[str, Path]] = None,
     ) -> None:
         resolved, manifest = _load_verified_manifest(adapter_path)
         base = manifest["base_model"]
@@ -237,6 +297,14 @@ class TransformersLoraBackend:
         self._prompt_tokens = 0
         self._generated_tokens = 0
         self._latency_seconds = 0.0
+        self._usage_trace_recorder = (
+            None if usage_trace_dir is None else UsageTraceRecorder(usage_trace_dir)
+        )
+
+    @property
+    def usage_trace_records(self) -> tuple[UsageTraceRecord, ...]:
+        recorder = self._usage_trace_recorder
+        return tuple() if recorder is None else recorder.records
 
     @property
     def usage(self) -> BackendUsage:
@@ -261,7 +329,11 @@ class TransformersLoraBackend:
             prompt = self._tokenizer.apply_chat_template(
                 list(messages), tokenize=False, add_generation_prompt=True
             )
-            encoded = self._tokenizer(prompt, return_tensors="pt")
+            encoded = self._tokenizer(
+                prompt,
+                return_tensors="pt",
+                add_special_tokens=False,
+            )
         except (AttributeError, TypeError, ValueError) as exc:
             raise LocalBackendError(f"Qwen tokenizer could not build the prompt: {exc}") from exc
         if not isinstance(encoded, Mapping) or "input_ids" not in encoded:
@@ -300,6 +372,15 @@ class TransformersLoraBackend:
             )
         except (AttributeError, TypeError, ValueError) as exc:
             raise LocalBackendError(f"Qwen tokenizer could not decode output: {exc}") from exc
+        if self._usage_trace_recorder is not None:
+            self._usage_trace_recorder.record_tokenizer_ids(
+                prompt_token_ids=tuple(
+                    int(value) for value in input_ids[0].detach().cpu().tolist()
+                ),
+                completion_token_ids=tuple(
+                    int(value) for value in completion_ids.detach().cpu().tolist()
+                ),
+            )
         with self._lock:
             self._calls += 1
             self._prompt_tokens += prompt_tokens
@@ -365,3 +446,52 @@ class TransformersLoraBackend:
             raise BackendResponseError(
                 f"coverage response violates the decision contract: {exc}"
             ) from exc
+
+
+class TransformersBaseBackend(TransformersLoraBackend):
+    """Pinned local base-model backend used by the zero-shot Qwen ablation."""
+
+    def __init__(
+        self,
+        model_id: str,
+        model_revision: str,
+        *,
+        device: Optional[Union[str, torch.device]] = None,
+        torch_dtype: Optional[torch.dtype] = None,
+        usage_trace_dir: Optional[Union[str, Path]] = None,
+    ) -> None:
+        if not isinstance(model_id, str) or not model_id.strip():
+            raise ValueError("base model_id must be non-empty text")
+        if not isinstance(model_revision, str) or not model_revision.strip():
+            raise ValueError("base model_revision must be non-empty text")
+        stack = _load_inference_stack()
+        tokenizer = stack.AutoTokenizer.from_pretrained(
+            model_id,
+            revision=model_revision,
+            trust_remote_code=False,
+        )
+        model_kwargs: dict[str, object] = {
+            "revision": model_revision,
+            "trust_remote_code": False,
+        }
+        if torch_dtype is not None:
+            if not isinstance(torch_dtype, torch.dtype):
+                raise TypeError("torch_dtype must be a torch.dtype")
+            model_kwargs["torch_dtype"] = torch_dtype
+        model = stack.AutoModelForCausalLM.from_pretrained(model_id, **model_kwargs)
+        if device is not None:
+            model = model.to(device)
+        model.eval()
+        self.adapter_path = None
+        self.base_model_id = model_id
+        self.base_model_revision = model_revision
+        self._tokenizer = tokenizer
+        self._model = model
+        self._lock = threading.Lock()
+        self._calls = 0
+        self._prompt_tokens = 0
+        self._generated_tokens = 0
+        self._latency_seconds = 0.0
+        self._usage_trace_recorder = (
+            None if usage_trace_dir is None else UsageTraceRecorder(usage_trace_dir)
+        )

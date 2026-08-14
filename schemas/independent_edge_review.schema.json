@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attackweaver.dev/schemas/independent_edge_review.schema.json",
+  "title": "Independent RQ2 candidate-edge review",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "annotation_id",
+    "candidate_graph_sha256",
+    "canonical_edge_ids",
+    "format_version",
+    "labels",
+    "pair_id",
+    "pair_sha256",
+    "protocol_sha256",
+    "record_sha256",
+    "reviewer_id",
+    "reviewer_role"
+  ],
+  "properties": {
+    "annotation_id": {"$ref": "#/$defs/text"},
+    "candidate_graph_sha256": {"$ref": "#/$defs/sha256"},
+    "canonical_edge_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^triple-sha256:[0-9a-f]{64}$"}
+    },
+    "format_version": {"const": "attackweaver.independent-edge-review.v1"},
+    "labels": {"type": "array", "minItems": 1, "items": {"type": "boolean"}},
+    "pair_id": {"$ref": "#/$defs/text"},
+    "pair_sha256": {"$ref": "#/$defs/sha256"},
+    "protocol_sha256": {"$ref": "#/$defs/sha256"},
+    "record_sha256": {"$ref": "#/$defs/sha256"},
+    "reviewer_id": {"$ref": "#/$defs/text"},
+    "reviewer_role": {"const": "doctoral_researcher_in_system_security"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "minLength": 1, "pattern": "^\\S(?:.*\\S)?$"}
+  }
+}

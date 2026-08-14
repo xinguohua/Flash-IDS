@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/community_prediction.schema.json",
+  "title": "AttackWeaver content-addressed community prediction artifact",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "artifact_sha256",
+    "config_sha256",
+    "domain_sha256",
+    "format_version",
+    "ground_truth_sha256",
+    "prediction_sha256",
+    "scenario_candidates",
+    "unit_id"
+  ],
+  "properties": {
+    "artifact_sha256": {"$ref": "#/$defs/sha256"},
+    "config_sha256": {"$ref": "#/$defs/sha256"},
+    "domain_sha256": {"$ref": "#/$defs/sha256"},
+    "format_version": {"const": "attackweaver.community-prediction.v1"},
+    "ground_truth_sha256": {"$ref": "#/$defs/hashMap"},
+    "prediction_sha256": {"$ref": "#/$defs/hashMap"},
+    "scenario_candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["candidate_nodes", "scenario_id"],
+        "properties": {
+          "candidate_nodes": {"$ref": "#/$defs/idsAllowEmpty"},
+          "scenario_id": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "unit_id": {"$ref": "#/$defs/text"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "minLength": 1},
+    "idsAllowEmpty": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/text"}
+    },
+    "hashMap": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/sha256"}
+    }
+  }
+}

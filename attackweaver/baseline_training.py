@@ -115,7 +115,11 @@ def _canonical_json_text(payload: object) -> str:
 def _file_sha256(path: PathLike) -> str:
     source = Path(path)
     try:
-        return hashlib.sha256(source.read_bytes()).hexdigest()
+        digest = hashlib.sha256()
+        with source.open("rb") as handle:
+            for block in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(block)
+        return digest.hexdigest()
     except OSError as error:
         raise BaselineCheckpointError(
             f"cannot hash artifact {source}: {error}"

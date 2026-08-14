@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/runtime_protocol_review.schema.json",
+  "title": "AttackWeaver runtime-protocol review annotation v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "sample_id",
+    "record_sha256",
+    "evidence_sha256",
+    "review_id",
+    "reviewer_id",
+    "report_text",
+    "reasoning_config_sha256",
+    "runtime_observations_sha256",
+    "selection_limit",
+    "selection_option_bindings",
+    "coverage_path_event_ids",
+    "coverage_report_step_ids",
+    "coverage_support_event_ids_by_step",
+    "annotation_sha256"
+  ],
+  "properties": {
+    "format_version": {
+      "const": "attackweaver-runtime-protocol-review-v3"
+    },
+    "sample_id": {
+      "$ref": "#/$defs/nonemptyText"
+    },
+    "record_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "evidence_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "review_id": {
+      "$ref": "#/$defs/nonemptyText"
+    },
+    "reviewer_id": {
+      "$ref": "#/$defs/nonemptyText"
+    },
+    "report_text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reasoning_config_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "runtime_observations_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "selection_limit": {
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
+    "selection_option_bindings": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["A", "B", "C", "D"],
+          "properties": {
+            "A": {"$ref": "#/$defs/selectionBinding"},
+            "B": {"$ref": "#/$defs/selectionBinding"},
+            "C": {"$ref": "#/$defs/selectionBinding"},
+            "D": {"$ref": "#/$defs/selectionBinding"}
+          }
+        },
+        {"type": "null"}
+      ]
+    },
+    "coverage_path_event_ids": {
+      "oneOf": [
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/nonemptyUniqueTextArray"
+          }
+        },
+        {"type": "null"}
+      ]
+    },
+    "coverage_report_step_ids": {
+      "oneOf": [
+        {"$ref": "#/$defs/nonemptyUniqueTextArray"},
+        {"type": "null"}
+      ]
+    },
+    "coverage_support_event_ids_by_step": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/nonemptyUniqueTextArray"
+          }
+        },
+        {"type": "null"}
+      ]
+    },
+    "annotation_sha256": {
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "oneOf": [
+    {
+      "title": "Step-selection annotation",
+      "properties": {
+        "selection_limit": {"type": "integer", "minimum": 1},
+        "selection_option_bindings": {"type": "object"},
+        "coverage_path_event_ids": {"type": "null"},
+        "coverage_report_step_ids": {"type": "null"},
+        "coverage_support_event_ids_by_step": {"type": "null"}
+      }
+    },
+    {
+      "title": "Coverage annotation",
+      "properties": {
+        "selection_limit": {"type": "null"},
+        "selection_option_bindings": {"type": "null"},
+        "coverage_path_event_ids": {"type": "object", "minProperties": 1},
+        "coverage_report_step_ids": {"type": "array", "minItems": 1},
+        "coverage_support_event_ids_by_step": {"type": "object"}
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nonemptyText": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "nonemptyUniqueTextArray": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nonemptyText"
+      }
+    },
+    "selectionBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["normalized_event_id", "traversal", "parent_path"],
+      "properties": {
+        "normalized_event_id": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "traversal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["direction", "from", "to"],
+          "properties": {
+            "direction": {
+              "enum": ["forward", "reverse"]
+            },
+            "from": {
+              "$ref": "#/$defs/nonemptyText"
+            },
+            "to": {
+              "$ref": "#/$defs/nonemptyText"
+            }
+          }
+        },
+        "parent_path": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["candidate_path_id", "anchor", "event_ids"],
+          "properties": {
+            "candidate_path_id": {
+              "$ref": "#/$defs/nonemptyText"
+            },
+            "anchor": {
+              "$ref": "#/$defs/nonemptyText"
+            },
+            "event_ids": {
+              "$ref": "#/$defs/nonemptyUniqueTextArray"
+            }
+          }
+        }
+      }
+    }
+  }
+}

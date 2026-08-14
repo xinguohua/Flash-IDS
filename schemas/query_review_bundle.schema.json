@@ -13,7 +13,7 @@
   ],
   "properties": {
     "format_version": {
-      "const": "attackweaver-query-review-bundle-v1"
+      "const": "attackweaver-query-review-bundle-v3"
     },
     "scenario_registry_path": {
       "const": "configs/paper_scenarios.json"
@@ -31,7 +31,8 @@
         "required": [
           "scenario_id",
           "query_artifact_path",
-          "query_artifact_file_sha256"
+          "query_artifact_file_sha256",
+          "independent_review_files"
         ],
         "properties": {
           "scenario_id": {"type": "string", "minLength": 1},
@@ -40,13 +41,38 @@
             "minLength": 1,
             "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
           },
-          "query_artifact_file_sha256": {"$ref": "#/$defs/sha256"}
+          "query_artifact_file_sha256": {"$ref": "#/$defs/sha256"},
+          "independent_review_files": {
+            "type": "array",
+            "description": "Exactly three artifact-root-relative canonical attackweaver-independent-query-review.v1 JSON files.",
+            "minItems": 3,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {"$ref": "#/$defs/independentReviewFile"}
+          }
         }
       }
     },
     "bundle_sha256": {"$ref": "#/$defs/sha256"}
   },
   "$defs": {
+    "independentReviewFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewer_id", "review_path", "review_file_sha256"],
+      "properties": {
+        "reviewer_id": {"type": "string", "minLength": 1},
+        "review_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+        },
+        "review_file_sha256": {
+          "description": "SHA-256 of the canonical review JSON bytes including its single trailing newline.",
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
     "sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"

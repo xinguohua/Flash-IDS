@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attackweaver.dev/schemas/paper_point_recipe_bundle.schema.json",
+  "title": "AttackWeaver atomic paper-point recipe bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bundle_sha256",
+    "catalog_sha256",
+    "files",
+    "format_version",
+    "plan_sha256",
+    "recipe_count",
+    "recipes"
+  ],
+  "properties": {
+    "format_version": {"const": "attackweaver.paper-point-recipe-bundle.v1"},
+    "bundle_sha256": {"$ref": "#/$defs/sha256"},
+    "catalog_sha256": {"$ref": "#/$defs/sha256"},
+    "plan_sha256": {"$ref": "#/$defs/sha256"},
+    "recipe_count": {"type": "integer", "minimum": 1},
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assets", "recipe_index", "routing", "source_tree"],
+      "properties": {
+        "assets": {"$ref": "#/$defs/fileBinding"},
+        "recipe_index": {"$ref": "#/$defs/fileBinding"},
+        "routing": {"$ref": "#/$defs/fileBinding"},
+        "source_tree": {"$ref": "#/$defs/fileBinding"}
+      }
+    },
+    "recipes": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["asset_name", "bytes", "path", "sha256"],
+        "properties": {
+          "asset_name": {"type": "string", "pattern": "^recipe:.+"},
+          "bytes": {"type": "integer", "minimum": 1},
+          "path": {"$ref": "#/$defs/path"},
+          "sha256": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+    },
+    "fileBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes", "path", "sha256"],
+      "properties": {
+        "bytes": {"type": "integer", "minimum": 1},
+        "path": {"$ref": "#/$defs/path"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    }
+  }
+}

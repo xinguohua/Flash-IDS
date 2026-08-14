@@ -280,7 +280,7 @@ class GroundTruthArtifact:
         object.__setattr__(self, "source_sha256", sources)
         all_nodes = _normalize_ids("all_node_ids", self.all_node_ids, allow_empty=False)
         attack_nodes = _normalize_ids(
-            "attack_node_ids", self.attack_node_ids, allow_empty=False
+            "attack_node_ids", self.attack_node_ids, allow_empty=True
         )
         if not set(attack_nodes).issubset(all_nodes):
             raise ValueError("attack_node_ids must be a subset of all_node_ids")
@@ -297,6 +297,19 @@ class GroundTruthArtifact:
         object.__setattr__(
             self, "edge_labels", _normalize_labels("edge_labels", self.edge_labels)
         )
+        if not attack_nodes:
+            if graph_labels is not None:
+                raise ValueError(
+                    "attack-free ground truth cannot declare graph-pair labels"
+                )
+            normalized_edges = self.edge_labels
+            if normalized_edges is None or not normalized_edges or any(
+                normalized_edges.values()
+            ):
+                raise ValueError(
+                    "attack-free ground truth requires a non-empty all-benign "
+                    "event-label domain"
+                )
 
     def _content_dict(self) -> Dict[str, object]:
         return {
@@ -705,9 +718,11 @@ def prediction_from_hunt(
     ground_truth: GroundTruthArtifact,
     *,
     checkpoint_sha256: str,
-    pair_id_by_community: Optional[Mapping[int, str]] = None,
+    community_pair_map: object,
+    graph_pairs_path: Path,
+    pair_split_path: Path,
 ) -> PredictionArtifact:
-    """Build and domain-check a prediction directly from a hunt result."""
+    """Build a prediction from a hunt and its graph/hash-bound pair artifact."""
 
     if not isinstance(result, HuntResult):
         raise TypeError("result must be a HuntResult")
@@ -723,9 +738,24 @@ def prediction_from_hunt(
                 f"hunt manifest source hash {name!r} does not match ground truth"
             )
 
-    mapping = pair_id_by_community or {}
-    if not isinstance(mapping, Mapping):
-        raise TypeError("pair_id_by_community must be a mapping or None")
+    # Local import avoids a module cycle: the producer artifact itself binds a
+    # GroundTruthArtifact and HuntResult.
+    from .community_pair_map import (
+        CommunityPairMapArtifact,
+        validate_community_pair_map_for_hunt,
+    )
+
+    if not isinstance(community_pair_map, CommunityPairMapArtifact):
+        raise TypeError(
+            "community_pair_map must be a typed CommunityPairMapArtifact"
+        )
+    mapping = validate_community_pair_map_for_hunt(
+        community_pair_map,
+        result,
+        ground_truth,
+        graph_pairs_path=graph_pairs_path,
+        pair_split_path=pair_split_path,
+    )
     matched_pair_ids = []
     for community_id in result.matched_community_ids:
         if community_id not in mapping:
@@ -874,9 +904,36 @@ def load_scenario_jsonl(
 ) -> Tuple[Tuple[ScenarioEvaluationManifest, ...], ScenarioMacroAverage]:
     """Load, verify, and aggregate one complete 26-scenario JSONL file."""
 
+    manifests, summary, _ = load_scenario_jsonl_bound(path)
+    return manifests, summary
+
+
+def load_scenario_jsonl_bound(
+    path: Union[str, Path]
+) -> Tuple[Tuple[ScenarioEvaluationManifest, ...], ScenarioMacroAverage, str]:
+    """Load one stable JSONL snapshot and return its exact file SHA-256."""
+
+    source = Path(path).expanduser()
+    if source.is_symlink() or not source.is_file():
+        raise ValueError("scenario evaluation JSONL must be a regular file")
+    source = source.resolve()
+    before = source.stat()
+    content = source.read_bytes()
+    after = source.stat()
+    if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
+        after.st_dev,
+        after.st_ino,
+        after.st_size,
+        after.st_mtime_ns,
+    ):
+        raise ValueError("scenario evaluation JSONL changed while it was read")
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError("scenario evaluation JSONL must be UTF-8") from error
     rows = []
     for line_number, raw_line in enumerate(
-        Path(path).read_text(encoding="utf-8").splitlines(), start=1
+        text.splitlines(), start=1
     ):
         if not raw_line.strip():
             raise ValueError(f"blank JSONL record at line {line_number}")
@@ -888,18 +945,35 @@ def load_scenario_jsonl(
                 f"invalid scenario evaluation at line {line_number}: {error}"
             ) from error
     manifests = tuple(rows)
-    return manifests, aggregate_26_scenarios(manifests)
+    return (
+        manifests,
+        aggregate_26_scenarios(manifests),
+        hashlib.sha256(content).hexdigest(),
+    )
 
 
 @dataclass(frozen=True)
 class MeasuredRunRecord:
     """Measured system/resource/LLM data bound to 26 scored scenarios."""
 
-    FORMAT_VERSION: ClassVar[str] = "attackweaver-measured-run-v2"
+    FORMAT_VERSION: ClassVar[str] = "attackweaver-measured-run-v3"
+    REQUIRED_MEASUREMENT_SOURCES: ClassVar[frozenset[str]] = frozenset(
+        {
+            "evaluation_file",
+            "execution_evidence_file",
+            "execution_record_file",
+            "execution_spec",
+            "execution_trace_file",
+            "observation_domain_file",
+            "producer_manifest",
+            "producer_manifest_file",
+        }
+    )
 
     run_id: str
     seed: int
     scenarios: Tuple[ScenarioEvaluationManifest, ...]
+    measurement_source_sha256: Mapping[str, str]
     stage_seconds: Mapping[str, float]
     host_peak_rss_bytes: Optional[int]
     gpu_peak_allocated_bytes: Optional[int]
@@ -927,6 +1001,15 @@ class MeasuredRunRecord:
         if len(checkpoint_hashes) != 1:
             raise ValueError("all 26 scenarios in one run must use one checkpoint")
         object.__setattr__(self, "scenarios", scenarios)
+        sources = _normalize_hashes(
+            "measurement_source_sha256", self.measurement_source_sha256
+        )
+        if set(sources) != self.REQUIRED_MEASUREMENT_SOURCES:
+            raise ValueError(
+                "measurement_source_sha256 must bind evaluation, producer, "
+                "domain, execution-record, trace, and specification hashes"
+            )
+        object.__setattr__(self, "measurement_source_sha256", sources)
         if not isinstance(self.stage_seconds, Mapping) or not self.stage_seconds:
             raise ValueError("stage_seconds must be a non-empty mapping")
         stages: Dict[str, float] = {}
@@ -967,6 +1050,7 @@ class MeasuredRunRecord:
                 "prompt_tokens": self.prompt_tokens,
                 "total_tokens": self.prompt_tokens + self.completion_tokens,
             },
+            "measurement_source_sha256": dict(self.measurement_source_sha256),
             "perturbation_manifest_sha256": self.perturbation_manifest_sha256,
             "resources": {
                 "gpu_peak_allocated_bytes": self.gpu_peak_allocated_bytes,
@@ -1001,6 +1085,7 @@ class MeasuredRunRecord:
                 "artifact_sha256",
                 "format_version",
                 "llm_usage",
+                "measurement_source_sha256",
                 "perturbation_manifest_sha256",
                 "resources",
                 "run_id",
@@ -1046,6 +1131,7 @@ class MeasuredRunRecord:
                 ScenarioEvaluationManifest.from_dict(row)
                 for row in scenario_payloads
             ),
+            measurement_source_sha256=payload["measurement_source_sha256"],
             stage_seconds=payload["stage_seconds"],
             host_peak_rss_bytes=resources["host_peak_rss_bytes"],
             gpu_peak_allocated_bytes=resources["gpu_peak_allocated_bytes"],
@@ -1090,6 +1176,8 @@ class MeasuredRunRecord:
         for row in sorted(self.scenarios, key=lambda item: item.scenario_id):
             assets[f"ground_truth.{row.scenario_id}"] = row.ground_truth_sha256
             assets[f"prediction.{row.scenario_id}"] = row.prediction_sha256
+        for name, digest in self.measurement_source_sha256.items():
+            assets[f"measurement.{name}"] = digest
         first = self.scenarios[0]
         return RunRecord(
             run_id=self.run_id,
@@ -1178,5 +1266,6 @@ __all__ = [
     "evaluate_scenario",
     "export_scenario_jsonl",
     "load_scenario_jsonl",
+    "load_scenario_jsonl_bound",
     "prediction_from_hunt",
 ]

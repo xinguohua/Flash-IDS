@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import json
 import math
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, ContextManager, Dict, Iterable, Mapping, Optional, Sequence, Tuple, Union
 
 import torch
 from torch import Tensor, nn
@@ -1036,6 +1037,7 @@ def _highest_component_reconstruction(
     provenance_states: Tensor,
     query: GraphTensor,
     provenance: GraphTensor,
+    components_by_graph: Optional[Sequence[Sequence[Tensor]]] = None,
 ) -> Tuple[Tensor, Tensor, Tuple[Tensor, ...]]:
     node_scores = provenance_states.new_zeros(provenance.num_nodes)
     coverages = []
@@ -1043,7 +1045,14 @@ def _highest_component_reconstruction(
     for graph_id in range(query.num_graphs):
         query_ids = torch.nonzero(query.batch == graph_id, as_tuple=False).flatten()
         candidates = []
-        for component in _connected_components(provenance, graph_id):
+        components = (
+            _connected_components(provenance, graph_id)
+            if components_by_graph is None
+            else tuple(components_by_graph[graph_id])
+        )
+        if not components:
+            raise ValueError("ProvG partition must contain at least one component")
+        for component in components:
             similarities = _cosine_unit(
                 query_states[query_ids], provenance_states[component]
             )
@@ -1098,7 +1107,22 @@ class ProvGSearcherBaseline(_BaselineBase):
                 nn.Linear(hidden_dim, hidden_dim),
             )
 
-    def forward(self, query: GraphTensor, provenance: GraphTensor) -> BaselineOutput:
+    def partition_phase(
+        self, provenance: GraphTensor
+    ) -> Tuple[Tuple[Tensor, ...], ...]:
+        """Measure the paper baseline's connected-component partition."""
+
+        _validate_graph(provenance, self.config, "provenance")
+        return tuple(
+            _connected_components(provenance, graph_id)
+            for graph_id in range(provenance.num_graphs)
+        )
+
+    def search_phase(
+        self, query: GraphTensor, provenance: GraphTensor
+    ) -> Tuple[Tensor, Tensor, Tensor, Tensor, Tensor]:
+        """Encode and contrastively match one bounded graph-pair batch."""
+
         _validate_pair(query, provenance, self.config)
         self._validate_model_tensor(query.node_features)
         query_nodes, query_edges, query_graph = self.encoder(query)
@@ -1110,9 +1134,41 @@ class ProvGSearcherBaseline(_BaselineBase):
             F.cosine_similarity(query_projection, provenance_projection, dim=-1)
             / temperature
         )
+        return (
+            query_nodes,
+            query_edges,
+            provenance_nodes,
+            provenance_edges,
+            contrastive_logits,
+        )
+
+    def reconstruction_phase(
+        self,
+        query: GraphTensor,
+        provenance: GraphTensor,
+        components_by_graph: Sequence[Sequence[Tensor]],
+        search_state: Tuple[Tensor, Tensor, Tensor, Tensor, Tensor],
+    ) -> BaselineOutput:
+        """Reconstruct the highest-scoring component from measured search state."""
+
+        if not isinstance(search_state, tuple) or len(search_state) != 5:
+            raise TypeError("ProvG search state must contain five tensors")
+        (
+            query_nodes,
+            query_edges,
+            provenance_nodes,
+            provenance_edges,
+            contrastive_logits,
+        ) = search_state
+        if not all(isinstance(value, Tensor) for value in search_state):
+            raise TypeError("ProvG search state values must be tensors")
         node_scores, component_coverage, selected_components = (
             _highest_component_reconstruction(
-                query_nodes, provenance_nodes, query, provenance
+                query_nodes,
+                provenance_nodes,
+                query,
+                provenance,
+                components_by_graph,
             )
         )
         edge_scores = _edge_alignment(
@@ -1126,9 +1182,9 @@ class ProvGSearcherBaseline(_BaselineBase):
         for component in selected_components:
             selected_mask[component] = True
         source, target = provenance.edge_index
-        edge_scores = edge_scores * (selected_mask[source] & selected_mask[target]).to(
-            edge_scores.dtype
-        )
+        edge_scores = edge_scores * (
+            selected_mask[source] & selected_mask[target]
+        ).to(edge_scores.dtype)
         logits = contrastive_logits + float(
             self.config.hyperparameters["coverage_weight"]
         ) * (component_coverage - 0.5)
@@ -1141,6 +1197,33 @@ class ProvGSearcherBaseline(_BaselineBase):
                 "provenance": _graph_payload(provenance),
             },
         )
+
+    def forward_staged(
+        self,
+        query: GraphTensor,
+        provenance: GraphTensor,
+        measure: Callable[[str], ContextManager[None]],
+    ) -> BaselineOutput:
+        """Execute the three native ProvG phases under caller-owned monitors."""
+
+        if not callable(measure):
+            raise TypeError("measure must be a stage context factory")
+        _validate_pair(query, provenance, self.config)
+        self._validate_model_tensor(query.node_features)
+        with measure("partition"):
+            components_by_graph = self.partition_phase(provenance)
+        with measure("search"):
+            search_state = self.search_phase(query, provenance)
+        with measure("reconstruction"):
+            return self.reconstruction_phase(
+                query,
+                provenance,
+                components_by_graph,
+                search_state,
+            )
+
+    def forward(self, query: GraphTensor, provenance: GraphTensor) -> BaselineOutput:
+        return self.forward_staged(query, provenance, lambda _name: nullcontext())
 
 
 def _soft_injective_matrix(

@@ -28,10 +28,13 @@ from .lora import (
     render_alpaca,
     validate_paper_corpus,
 )
+from .json_protocol import parse_strict_json_object
+from .training_protocol import RuntimeProtocolExample
 
 
 TRAINING_MANIFEST_NAME = "attackweaver_training_manifest.json"
-TRAINING_MANIFEST_SCHEMA_VERSION = 1
+TRAINING_MANIFEST_SCHEMA_VERSION = 2
+RUNTIME_PROMPT_FORMAT = "attackweaver-chat-json-v1"
 IGNORE_INDEX = -100
 
 
@@ -226,8 +229,31 @@ def tokenize_alpaca_sample(
 
     rendered = render_alpaca(sample)
     prefix = rendered[: -len(sample.output)]
-    prefix_ids = _encode(tokenizer, prefix, add_special_tokens=True)
-    output_ids = _encode(tokenizer, sample.output, add_special_tokens=False)
+    return _tokenize_prefix_and_output(
+        prefix,
+        sample.output,
+        tokenizer,
+        max_length,
+        sample_id=sample.sample_id,
+        prefix_add_special_tokens=True,
+    )
+
+
+def _tokenize_prefix_and_output(
+    prefix: str,
+    output: str,
+    tokenizer: Any,
+    max_length: int,
+    *,
+    sample_id: str,
+    prefix_add_special_tokens: bool,
+) -> Mapping[str, list[int]]:
+    prefix_ids = _encode(
+        tokenizer,
+        prefix,
+        add_special_tokens=prefix_add_special_tokens,
+    )
+    output_ids = _encode(tokenizer, output, add_special_tokens=False)
     eos_token_id = getattr(tokenizer, "eos_token_id", None)
     has_eos = False
     if eos_token_id is not None:
@@ -244,7 +270,7 @@ def tokenize_alpaca_sample(
         raise LoraTrainingError("the Alpaca output produced no supervised tokens")
     if len(prefix_ids) >= max_length:
         raise LoraTrainingError(
-            f"sample {sample.sample_id!r} prompt leaves no output-token capacity"
+            f"sample {sample_id!r} prompt leaves no output-token capacity"
         )
     available = max_length - len(prefix_ids)
     if len(output_ids) > available:
@@ -264,6 +290,37 @@ def tokenize_alpaca_sample(
     }
 
 
+def tokenize_runtime_protocol_example(
+    example: RuntimeProtocolExample,
+    tokenizer: Any,
+    max_length: int,
+) -> Mapping[str, list[int]]:
+    """Tokenize the same chat contract consumed by local inference."""
+
+    if not isinstance(example, RuntimeProtocolExample):
+        raise TypeError("example must be a RuntimeProtocolExample")
+    try:
+        prefix = tokenizer.apply_chat_template(
+            list(example.messages),
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise LoraTrainingError(
+            f"tokenizer could not build runtime prompt: {exc}"
+        ) from exc
+    if not isinstance(prefix, str) or not prefix:
+        raise LoraTrainingError("tokenizer chat template must return non-empty text")
+    return _tokenize_prefix_and_output(
+        prefix,
+        example.assistant_content,
+        tokenizer,
+        max_length,
+        sample_id=example.sample_id,
+        prefix_add_special_tokens=False,
+    )
+
+
 class TokenizedAlpacaDataset(Dataset):
     """Eagerly tokenized immutable corpus used by Transformers Trainer."""
 
@@ -278,6 +335,30 @@ class TokenizedAlpacaDataset(Dataset):
         )
         if not self._rows:
             raise ValueError("LoRA training corpus cannot be empty")
+
+    def __len__(self) -> int:
+        return len(self._rows)
+
+    def __getitem__(self, index: int) -> Mapping[str, list[int]]:
+        row = self._rows[index]
+        return {key: list(value) for key, value in row.items()}
+
+
+class TokenizedRuntimeProtocolDataset(Dataset):
+    """Eagerly tokenize explicit chat/JSON records for runtime-aligned training."""
+
+    def __init__(
+        self,
+        examples: Sequence[RuntimeProtocolExample],
+        tokenizer: Any,
+        max_length: int,
+    ) -> None:
+        self._rows = tuple(
+            tokenize_runtime_protocol_example(example, tokenizer, max_length)
+            for example in examples
+        )
+        if not self._rows:
+            raise ValueError("runtime-protocol training corpus cannot be empty")
 
     def __len__(self) -> int:
         return len(self._rows)
@@ -360,8 +441,12 @@ class AttackWeaverLoraTrainer:
         config: LoraTrainingConfig,
         samples: Iterable[AlpacaSample],
         *,
+        runtime_protocol_examples: Optional[
+            Iterable[RuntimeProtocolExample]
+        ] = None,
         evaluation_manifest: Optional[EvaluationManifest] = None,
         require_paper_counts: bool = True,
+        require_cuda: bool = False,
     ) -> None:
         if not isinstance(config, LoraTrainingConfig):
             raise TypeError("config must be a LoraTrainingConfig")
@@ -373,9 +458,119 @@ class AttackWeaverLoraTrainer:
             require_paper_counts=require_paper_counts,
             evaluation_manifest=evaluation_manifest,
         )
+        if runtime_protocol_examples is None:
+            raise LoraTrainingError(
+                "explicit runtime_protocol_examples are required; legacy "
+                "A-D/True-False Alpaca labels do not match the strict JSON "
+                "runtime protocol"
+            )
+        protocol_rows = tuple(runtime_protocol_examples)
+        if not protocol_rows or not all(
+            isinstance(row, RuntimeProtocolExample) for row in protocol_rows
+        ):
+            raise TypeError(
+                "runtime_protocol_examples must contain RuntimeProtocolExample values"
+            )
+        protocol_by_id = {row.sample_id: row for row in protocol_rows}
+        if len(protocol_by_id) != len(protocol_rows):
+            raise LoraTrainingError("runtime-protocol sample IDs must be unique")
+        sample_by_id = {row.sample_id: row for row in rows}
+        if set(protocol_by_id) != set(sample_by_id):
+            raise LoraTrainingError(
+                "runtime-protocol records must cover every corpus sample exactly"
+            )
+        for sample_id, protocol in protocol_by_id.items():
+            if protocol.task != sample_by_id[sample_id].task:
+                raise LoraTrainingError(
+                    f"runtime-protocol task differs for sample {sample_id!r}"
+                )
+            if not protocol.provenance_verified:
+                raise LoraTrainingError(
+                    f"runtime protocol lacks a verified corpus-v2 provenance "
+                    f"join for {sample_id!r}"
+                )
+            if protocol.binding.get("sample_id") != sample_id:
+                raise LoraTrainingError(
+                    f"runtime-protocol binding differs for sample {sample_id!r}"
+                )
+            source_provenance = protocol.binding.get("source_provenance")
+            if not isinstance(source_provenance, Mapping):
+                raise LoraTrainingError(
+                    f"runtime source provenance is absent for {sample_id!r}"
+                )
+            sample = sample_by_id[sample_id]
+            sample_payload = asdict(sample)
+            observed_record_hash = sample_payload.pop("record_sha256")
+            expected_record_hash = _sha256_bytes(_canonical_json(sample_payload))
+            if (
+                not isinstance(observed_record_hash, str)
+                or observed_record_hash != expected_record_hash
+                or source_provenance.get("record_sha256") != observed_record_hash
+            ):
+                raise LoraTrainingError(
+                    f"runtime protocol record hash differs for {sample_id!r}"
+                )
+            if source_provenance.get("source_dataset") != sample.source_dataset:
+                raise LoraTrainingError(
+                    f"runtime protocol source dataset differs for {sample_id!r}"
+                )
+            if source_provenance.get("prompt_sha256") != protocol.prompt_sha256:
+                raise LoraTrainingError(
+                    f"runtime prompt identity differs for {sample_id!r}"
+                )
+            if protocol.task == "step_selection":
+                legacy = sample_by_id[sample_id].output.strip().upper()
+                option_edges = protocol.binding.get("option_edge_ids")
+                if not isinstance(option_edges, Mapping):
+                    raise LoraTrainingError(
+                        f"runtime-protocol option binding is absent for {sample_id!r}"
+                    )
+                selected_labels = () if legacy.casefold() in {
+                    "none",
+                    "no selection",
+                    "none of the above",
+                } else tuple(part.strip() for part in legacy.split(","))
+                try:
+                    expected_edges = [
+                        option_edges[label]
+                        for label in selected_labels
+                        if option_edges[label] is not None
+                    ]
+                except KeyError as exc:
+                    raise LoraTrainingError(
+                        f"runtime protocol lacks legacy option for {sample_id!r}"
+                    ) from exc
+                if expected_edges != protocol.binding.get("selected_edge_ids"):
+                    raise LoraTrainingError(
+                        f"runtime protocol disagrees with the legacy label for {sample_id!r}"
+                    )
+            else:
+                expected_covered = sample_by_id[sample_id].output.strip().casefold() == "true"
+                target = parse_strict_json_object(protocol.assistant_content)
+                if target.get("covered") != expected_covered:
+                    raise LoraTrainingError(
+                        f"runtime protocol disagrees with the legacy label for {sample_id!r}"
+                    )
+        ordered_protocol = tuple(protocol_by_id[row.sample_id] for row in rows)
+        protocol_payload = [row.to_dict() for row in ordered_protocol]
+        corpus = dict(corpus)
+        corpus["runtime_protocol"] = {
+            "format": RUNTIME_PROMPT_FORMAT,
+            "records": len(ordered_protocol),
+            "sha256": _sha256_bytes(_canonical_json(protocol_payload)),
+            "verified_provenance_join_sha256": _sha256_bytes(
+                _canonical_json(
+                    [row.verified_join_sha256 for row in ordered_protocol]
+                )
+            ),
+        }
         self.config = config
         self.samples = rows
+        self.runtime_protocol_examples = ordered_protocol
         self.corpus_manifest = corpus
+        if not isinstance(require_cuda, bool):
+            raise TypeError("require_cuda must be boolean")
+        self.require_cuda = require_cuda
 
     def _manifest(self, status: str) -> dict[str, object]:
         return {
@@ -384,9 +579,12 @@ class AttackWeaverLoraTrainer:
             "base_model": dict(_base_model_manifest(self.config)),
             "config": dict(_config_manifest(self.config)),
             "corpus": dict(self.corpus_manifest),
+            "execution_contract": {
+                "required_device": "cuda" if self.require_cuda else "automatic"
+            },
             "training_contract": {
                 "architecture": "causal_language_model",
-                "prompt_format": "alpaca",
+                "prompt_format": RUNTIME_PROMPT_FORMAT,
                 "supervision": "output_tokens_only",
                 "lora_rank": 8,
                 "lora_alpha": 8,
@@ -400,7 +598,14 @@ class AttackWeaverLoraTrainer:
 
     @staticmethod
     def _same_run(existing: Mapping[str, object], expected: Mapping[str, object]) -> bool:
-        keys = ("schema_version", "base_model", "config", "corpus", "training_contract")
+        keys = (
+            "schema_version",
+            "base_model",
+            "config",
+            "corpus",
+            "execution_contract",
+            "training_contract",
+        )
         return all(existing.get(key) == expected.get(key) for key in keys)
 
     def train(
@@ -422,6 +627,23 @@ class AttackWeaverLoraTrainer:
         # Resolve the optional execution stack before creating any persistent
         # output, so a missing extra cannot strand a half-created run directory.
         stack = _load_training_stack()
+        cuda_index = None
+        cuda_coordinate = None
+        cuda_name = None
+        cuda_runtime_version = None
+        if self.require_cuda:
+            if not torch.cuda.is_available():
+                raise LoraTrainingError(
+                    "formal LoRA training requires an available CUDA device"
+                )
+            cuda_index = int(torch.cuda.current_device())
+            cuda_coordinate = torch.device("cuda", cuda_index)
+            cuda_name = str(torch.cuda.get_device_name(cuda_index)).strip()
+            cuda_runtime_version = torch.version.cuda
+            if not cuda_name or not isinstance(cuda_runtime_version, str) or not cuda_runtime_version:
+                raise LoraTrainingError(
+                    "formal LoRA training requires an identified CUDA runtime/device"
+                )
 
         if resume_from_checkpoint is None:
             if destination.exists() and any(destination.iterdir()):
@@ -468,8 +690,10 @@ class AttackWeaverLoraTrainer:
                 tokenizer.pad_token = tokenizer.eos_token
             tokenizer.padding_side = "right"
 
-            dataset = TokenizedAlpacaDataset(
-                self.samples, tokenizer, self.config.max_length
+            dataset = TokenizedRuntimeProtocolDataset(
+                self.runtime_protocol_examples,
+                tokenizer,
+                self.config.max_length,
             )
             collator = OutputOnlyDataCollator(tokenizer)
             base_model = stack.AutoModelForCausalLM.from_pretrained(
@@ -477,6 +701,9 @@ class AttackWeaverLoraTrainer:
                 revision=self.config.base_model_revision,
                 trust_remote_code=False,
             )
+            if self.require_cuda:
+                assert cuda_coordinate is not None
+                base_model = base_model.to(cuda_coordinate)
             adapter_config = stack.LoraConfig(
                 r=self.config.rank,
                 lora_alpha=self.config.rank,
@@ -486,21 +713,53 @@ class AttackWeaverLoraTrainer:
                 task_type="CAUSAL_LM",
             )
             model = stack.get_peft_model(base_model, adapter_config)
-            arguments = stack.TrainingArguments(
-                output_dir=str(destination),
-                learning_rate=self.config.learning_rate,
-                num_train_epochs=self.config.epochs,
-                per_device_train_batch_size=self.config.per_device_batch_size,
-                gradient_accumulation_steps=(
+            argument_values = {
+                "output_dir": str(destination),
+                "learning_rate": self.config.learning_rate,
+                "num_train_epochs": self.config.epochs,
+                "per_device_train_batch_size": self.config.per_device_batch_size,
+                "gradient_accumulation_steps": (
                     self.config.gradient_accumulation_steps
                 ),
-                seed=self.config.seed,
-                data_seed=self.config.seed,
-                save_strategy="epoch",
-                save_only_model=False,
-                remove_unused_columns=False,
-                report_to=[],
-            )
+                "seed": self.config.seed,
+                "data_seed": self.config.seed,
+                "save_strategy": "epoch",
+                "save_only_model": False,
+                "remove_unused_columns": False,
+                "report_to": [],
+            }
+            if self.require_cuda:
+                argument_values["use_cpu"] = False
+            arguments = stack.TrainingArguments(**argument_values)
+            observed_cuda_runtime = None
+            if self.require_cuda:
+                trainer_device = torch.device(str(arguments.device))
+                try:
+                    model_devices = sorted(
+                        {str(parameter.device) for parameter in model.parameters()}
+                    )
+                except (AttributeError, TypeError) as exc:
+                    raise LoraTrainingError(
+                        "formal LoRA model does not expose parameter devices"
+                    ) from exc
+                if (
+                    trainer_device.type != "cuda"
+                    or not model_devices
+                    or any(torch.device(value).type != "cuda" for value in model_devices)
+                ):
+                    raise LoraTrainingError(
+                        "formal LoRA trainer/model was not placed entirely on CUDA"
+                    )
+                assert cuda_index is not None and cuda_name is not None
+                assert cuda_runtime_version is not None
+                observed_cuda_runtime = {
+                    "cuda_device_index": cuda_index,
+                    "cuda_device_name": cuda_name,
+                    "cuda_runtime_version": cuda_runtime_version,
+                    "model_devices": model_devices,
+                    "torch_version": str(torch.__version__),
+                    "trainer_device": str(trainer_device),
+                }
             trainer = stack.Trainer(
                 model=model,
                 args=arguments,
@@ -513,6 +772,33 @@ class AttackWeaverLoraTrainer:
                     None if resume_path is None else str(resume_path)
                 )
             )
+            if self.require_cuda:
+                try:
+                    final_model_devices = sorted(
+                        {
+                            str(parameter.device)
+                            for parameter in trainer.model.parameters()
+                        }
+                    )
+                    final_trainer_device = torch.device(str(trainer.args.device))
+                except (AttributeError, TypeError) as exc:
+                    raise LoraTrainingError(
+                        "formal LoRA trainer does not expose final CUDA placement"
+                    ) from exc
+                if (
+                    final_trainer_device.type != "cuda"
+                    or not final_model_devices
+                    or any(
+                        torch.device(value).type != "cuda"
+                        for value in final_model_devices
+                    )
+                ):
+                    raise LoraTrainingError(
+                        "formal LoRA training did not finish entirely on CUDA"
+                    )
+                assert observed_cuda_runtime is not None
+                observed_cuda_runtime["model_devices"] = final_model_devices
+                observed_cuda_runtime["trainer_device"] = str(final_trainer_device)
             trainer.save_model(str(destination))
             tokenizer.save_pretrained(str(destination))
             trainer.save_state()
@@ -523,6 +809,9 @@ class AttackWeaverLoraTrainer:
             raise
 
         completed = self._manifest("complete")
+        if self.require_cuda:
+            assert observed_cuda_runtime is not None
+            completed["execution_runtime"] = observed_cuda_runtime
         artifacts = _artifact_digests(destination)
         if not artifacts:
             raise LoraTrainingError("training produced no root-level adapter artifacts")
@@ -536,17 +825,23 @@ def train_lora_adapter(
     samples: Iterable[AlpacaSample],
     output_dir: Union[str, Path],
     *,
+    runtime_protocol_examples: Optional[
+        Iterable[RuntimeProtocolExample]
+    ] = None,
     evaluation_manifest: Optional[EvaluationManifest] = None,
     require_paper_counts: bool = True,
     resume_from_checkpoint: Optional[Union[str, Path]] = None,
+    require_cuda: bool = False,
 ) -> Mapping[str, object]:
     """Functional entry point for :class:`AttackWeaverLoraTrainer`."""
 
     trainer = AttackWeaverLoraTrainer(
         config,
         samples,
+        runtime_protocol_examples=runtime_protocol_examples,
         evaluation_manifest=evaluation_manifest,
         require_paper_counts=require_paper_counts,
+        require_cuda=require_cuda,
     )
     return trainer.train(
         output_dir, resume_from_checkpoint=resume_from_checkpoint

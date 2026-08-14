@@ -23,12 +23,22 @@ import tempfile
 from types import MappingProxyType
 from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple
 
+from .environment_snapshot import (
+    EnvironmentSnapshot,
+    EnvironmentSnapshotError,
+    capture_environment_snapshot,
+    verify_environment_snapshot,
+)
+
 
 WORKFLOW_SPEC_VERSION = "attackweaver.reproduction-workflow.v1"
-WORKFLOW_STATE_VERSION = "attackweaver.reproduction-workflow-state.v1"
+WORKFLOW_STATE_VERSION = "attackweaver.reproduction-workflow-state.v3"
 WORKFLOW_PLAN_VERSION = "attackweaver.reproduction-workflow-plan.v1"
-WORKFLOW_BINDING_VERSION = "attackweaver.reproduction-workflow-binding.v1"
+WORKFLOW_BINDING_VERSION = "attackweaver.reproduction-workflow-binding.v3"
 DIRECTORY_DIGEST_VERSION = "attackweaver.directory-tree.v1"
+SOURCE_TREE_VERSION = "attackweaver.reproduction-source-tree.v1"
+SOURCE_TREE_ROOTS = ("attackweaver", "scripts")
+SOURCE_TREE_REQUIRED_FILES = ("pyproject.toml",)
 WORKFLOW_STAGES = (
     "acquire",
     "ingest",
@@ -436,6 +446,317 @@ class WorkflowStep:
         )
 
 
+def _command_option(step: WorkflowStep, option: str) -> str:
+    positions = [index for index, value in enumerate(step.command) if value == option]
+    if len(positions) != 1 or positions[0] + 1 >= len(step.command):
+        raise WorkflowSpecError(
+            f"step {step.step_id} must declare exactly one {option} value"
+        )
+    value = step.command[positions[0] + 1]
+    if value.startswith("--"):
+        raise WorkflowSpecError(f"step {step.step_id} has no value for {option}")
+    return value
+
+
+def _command_artifact_key(value: str) -> Tuple[str, str]:
+    for scope, prefix in (
+        ("workspace", "{workspace_root}/"),
+        ("repository", "{repository_root}/"),
+    ):
+        if value.startswith(prefix):
+            relative = PurePosixPath(value[len(prefix) :])
+            if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+                break
+            return scope, relative.as_posix()
+    raise WorkflowSpecError(
+        "runtime-protocol file arguments must use repository/workspace placeholders"
+    )
+
+
+def _input_covers(step: WorkflowStep, value: str) -> bool:
+    scope, path = _command_artifact_key(value)
+    candidate = PurePosixPath(path)
+    for artifact in step.inputs:
+        if artifact.scope != scope:
+            continue
+        declared = PurePosixPath(artifact.path)
+        if candidate == declared or (
+            artifact.kind == "directory" and declared in candidate.parents
+        ):
+            return True
+    return False
+
+
+def _validate_runtime_protocol_chain(
+    steps: Tuple[WorkflowStep, ...],
+    dependency_closures: Mapping[str, set],
+) -> None:
+    trainers = [
+        step
+        for step in steps
+        if "train-lora" in step.command
+        or "train-paper-seed-bundle" in step.command
+    ]
+    materializers = [
+        step for step in steps if "materialize-runtime-protocol" in step.command
+    ]
+    if not trainers and not materializers:
+        return
+    if len(trainers) != 1 or len(materializers) != 1:
+        raise WorkflowSpecError(
+            "complete LoRA reproduction requires exactly one trainer and one "
+            "runtime-protocol materializer"
+        )
+    trainer = trainers[0]
+    materializer = materializers[0]
+    if materializer.stage != "corpus-v2" or trainer.stage != "train":
+        raise WorkflowSpecError(
+            "runtime protocol must be materialized in corpus-v2 before LoRA training"
+        )
+    if materializer.step_id not in dependency_closures[trainer.step_id]:
+        raise WorkflowSpecError(
+            "LoRA training must depend on the runtime-protocol materializer"
+        )
+
+    materializer_values = {
+        option: _command_option(materializer, option)
+        for option in (
+            "--corpus",
+            "--corpus-provenance",
+            "--review-annotations",
+            "--reasoning-config",
+            "--runtime-observations",
+            "--output",
+        )
+    }
+    trainer_values = {
+        option: _command_option(trainer, option)
+        for option in ("--corpus", "--corpus-provenance", "--runtime-protocol")
+    }
+    if trainer_values["--corpus"] != materializer_values["--corpus"]:
+        raise WorkflowSpecError(
+            "LoRA trainer and runtime-protocol materializer must use one corpus"
+        )
+    if (
+        trainer_values["--corpus-provenance"]
+        != materializer_values["--corpus-provenance"]
+    ):
+        raise WorkflowSpecError(
+            "LoRA trainer and runtime-protocol materializer must use one provenance file"
+        )
+    if trainer_values["--runtime-protocol"] != materializer_values["--output"]:
+        raise WorkflowSpecError(
+            "LoRA training must consume the materialized runtime-protocol output"
+        )
+    if any(
+        not _input_covers(materializer, materializer_values[option])
+        for option in (
+            "--corpus",
+            "--corpus-provenance",
+            "--review-annotations",
+            "--reasoning-config",
+            "--runtime-observations",
+        )
+    ):
+        raise WorkflowSpecError(
+            "runtime-protocol materializer command uses an undeclared input"
+        )
+    output_key = _command_artifact_key(materializer_values["--output"])
+    if output_key not in {artifact.logical_key for artifact in materializer.outputs}:
+        raise WorkflowSpecError(
+            "runtime-protocol materializer must declare its exact output file"
+        )
+    if output_key not in {artifact.logical_key for artifact in trainer.inputs}:
+        raise WorkflowSpecError(
+            "LoRA trainer must declare the materialized runtime protocol as an input"
+        )
+    if any(
+        not _input_covers(trainer, trainer_values[option])
+        for option in ("--corpus", "--corpus-provenance", "--runtime-protocol")
+    ):
+        raise WorkflowSpecError("LoRA trainer command uses an undeclared corpus input")
+
+
+def _validate_paper_seed_bundle_chain(
+    steps: Tuple[WorkflowStep, ...],
+    dependency_closures: Mapping[str, set],
+) -> None:
+    """Require the five-seed model closure to be a real workflow output."""
+
+    bundles = [
+        step for step in steps if "train-paper-seed-bundle" in step.command
+    ]
+    if not bundles:
+        return
+    if len(bundles) != 1:
+        raise WorkflowSpecError(
+            "complete paper reproduction requires one five-seed training bundle"
+        )
+    bundle = bundles[0]
+    if bundle.stage != "train":
+        raise WorkflowSpecError("paper seed bundle must be produced in the train stage")
+    if _command_option(bundle, "--device") != "cuda":
+        raise WorkflowSpecError(
+            "paper seed bundle must declare CUDA training explicitly"
+        )
+    output_value = _command_option(bundle, "--output-root")
+    output_key = _command_artifact_key(output_value)
+    declared_outputs = {
+        artifact.logical_key: artifact for artifact in bundle.outputs
+    }
+    if (
+        output_key not in declared_outputs
+        or declared_outputs[output_key].kind != "directory"
+    ):
+        raise WorkflowSpecError(
+            "paper seed trainer must declare its exact bundle directory output"
+        )
+    options = (
+        "--pairs",
+        "--query-artifact-root",
+        "--query-bundle-manifest",
+        "--query-bundle-verification",
+        "--split",
+        "--transe-config",
+        "--baseline-training-config",
+        "--report-embeddings",
+        "--corpus",
+        "--runtime-protocol",
+        "--corpus-provenance",
+        "--lora-config",
+        "--evaluation-manifest",
+    )
+    if any(not _input_covers(bundle, _command_option(bundle, option)) for option in options):
+        raise WorkflowSpecError(
+            "paper seed trainer command uses an undeclared model-training input"
+        )
+    graph_positions = [
+        index for index, value in enumerate(bundle.command) if value == "--graph"
+    ]
+    expected_graphs = (
+        "e3-trace.graph.json",
+        "e3-theia.graph.json",
+        "e3-cadets.graph.json",
+        "e3-clearscope.graph.json",
+        "e5-theia.graph.json",
+        "e5-cadets.graph.json",
+        "optc.graph.json",
+        "atlas.graph.json",
+    )
+    graph_values = tuple(
+        bundle.command[position + 1]
+        for position in graph_positions
+        if position + 1 < len(bundle.command)
+    )
+    if (
+        len(graph_positions) != len(expected_graphs)
+        or len(graph_values) != len(expected_graphs)
+        or tuple(PurePosixPath(value).name for value in graph_values)
+        != expected_graphs
+    ):
+        raise WorkflowSpecError(
+            "paper seed trainer requires the eight canonical graphs in fixed order"
+        )
+    for position in graph_positions:
+        if position + 1 >= len(bundle.command) or not _input_covers(
+            bundle, bundle.command[position + 1]
+        ):
+            raise WorkflowSpecError(
+                "paper seed trainer graph uses an undeclared workflow input"
+            )
+    baseline_positions = [
+        index
+        for index, value in enumerate(bundle.command)
+        if value == "--baseline-config"
+    ]
+    if len(baseline_positions) != 5:
+        raise WorkflowSpecError(
+            "paper seed trainer requires exactly five baseline configurations"
+        )
+    for position in baseline_positions:
+        if position + 1 >= len(bundle.command) or not _input_covers(
+            bundle, bundle.command[position + 1]
+        ):
+            raise WorkflowSpecError(
+                "paper baseline configuration is not a declared workflow input"
+            )
+    query_verifiers = [
+        step for step in steps if "verify-query-bundle" in step.command
+    ]
+    if len(query_verifiers) != 1:
+        raise WorkflowSpecError(
+            "paper seed trainer requires one complete query-bundle verifier"
+        )
+    query_verifier = query_verifiers[0]
+    if query_verifier.step_id not in dependency_closures[bundle.step_id]:
+        raise WorkflowSpecError(
+            "paper seed trainer must depend on complete query-bundle verification"
+        )
+    query_pairs = (
+        ("--query-bundle-manifest", "--manifest"),
+        ("--query-artifact-root", "--artifact-root"),
+        ("--query-bundle-verification", "--output"),
+        ("--repository-root", "--repository-root"),
+    )
+    for trainer_option, verifier_option in query_pairs:
+        if _command_option(bundle, trainer_option) != _command_option(
+            query_verifier, verifier_option
+        ):
+            raise WorkflowSpecError(
+                "paper seed trainer query inputs must match the verified query bundle"
+            )
+    if any(
+        not _input_covers(query_verifier, _command_option(query_verifier, option))
+        for option in ("--manifest", "--artifact-root")
+    ):
+        raise WorkflowSpecError(
+            "query-bundle verifier uses an undeclared manifest or artifact root"
+        )
+    verification_output = _command_artifact_key(
+        _command_option(query_verifier, "--output")
+    )
+    if verification_output not in {
+        artifact.logical_key for artifact in query_verifier.outputs
+    }:
+        raise WorkflowSpecError(
+            "query-bundle verifier must declare its exact verification receipt"
+        )
+    consumers = [
+        step
+        for step in steps
+        if any(
+            command in step.command
+            for command in (
+                "plan-paper-suite",
+                "seal-paper-point-asset-catalog",
+                "materialize-paper-point-recipes",
+                "run-paper-suite",
+            )
+        )
+    ]
+    for consumer in consumers:
+        if bundle.step_id not in dependency_closures[consumer.step_id]:
+            raise WorkflowSpecError(
+                f"{consumer.step_id} must depend on the five-seed model bundle"
+            )
+        if output_key not in {artifact.logical_key for artifact in consumer.inputs}:
+            raise WorkflowSpecError(
+                f"{consumer.step_id} must declare the five-seed model bundle input"
+            )
+        if "seal-paper-point-asset-catalog" in consumer.command:
+            manifest_value = _command_option(
+                consumer, "--model-seed-bundle-manifest"
+            )
+            if manifest_value != output_value.rstrip("/") + "/bundle-manifest.json":
+                raise WorkflowSpecError(
+                    "asset-catalog sealing must verify the DAG-produced seed bundle"
+                )
+            if not _input_covers(consumer, manifest_value):
+                raise WorkflowSpecError(
+                    "seed bundle manifest must be covered by the catalog step input"
+                )
+
+
 @dataclass(frozen=True)
 class WorkflowSpec:
     """The complete ordered DAG for one paper reproduction."""
@@ -443,6 +764,8 @@ class WorkflowSpec:
     workflow_id: str
     steps: Tuple[WorkflowStep, ...]
     format_version: str = WORKFLOW_SPEC_VERSION
+    source_tree: Optional["SourceTreeBinding"] = None
+    environment: Optional[EnvironmentSnapshot] = None
 
     def __post_init__(self) -> None:
         if self.format_version != WORKFLOW_SPEC_VERSION:
@@ -530,6 +853,9 @@ class WorkflowSpec:
                 workspace_output_paths.append(candidate)
                 previous_outputs[item.logical_key] = step
 
+        _validate_runtime_protocol_chain(steps, dependency_closures)
+        _validate_paper_seed_bundle_chain(steps, dependency_closures)
+
         review_gates = [
             gate
             for step in steps
@@ -559,14 +885,27 @@ class WorkflowSpec:
             raise WorkflowSpecError(
                 f"every workflow node must feed an export node; omitted={omitted}"
             )
+        if self.source_tree is not None and not isinstance(
+            self.source_tree, SourceTreeBinding
+        ):
+            raise WorkflowSpecError("source_tree must be a SourceTreeBinding")
+        if self.environment is not None and not isinstance(
+            self.environment, EnvironmentSnapshot
+        ):
+            raise WorkflowSpecError("environment must be an EnvironmentSnapshot")
         object.__setattr__(self, "steps", steps)
 
     def _content_dict(self) -> Dict[str, object]:
-        return {
+        payload: Dict[str, object] = {
             "format_version": self.format_version,
             "steps": [step.to_dict() for step in self.steps],
             "workflow_id": self.workflow_id,
         }
+        if self.source_tree is not None:
+            payload["source_tree"] = self.source_tree.to_dict()
+        if self.environment is not None:
+            payload["environment"] = self.environment.to_dict()
+        return payload
 
     @property
     def spec_sha256(self) -> str:
@@ -582,16 +921,32 @@ class WorkflowSpec:
         _exact_keys(
             payload,
             ("format_version", "steps", "workflow_id"),
-            ("spec_sha256",),
+            ("environment", "source_tree", "spec_sha256"),
             "workflow specification",
         )
         raw_steps = payload["steps"]
         if not isinstance(raw_steps, list):
             raise WorkflowSpecError("workflow steps must be an array")
+        try:
+            environment = (
+                None
+                if payload.get("environment") is None
+                else EnvironmentSnapshot.from_dict(payload["environment"])
+            )
+        except EnvironmentSnapshotError as error:
+            raise WorkflowIntegrityError(
+                f"invalid execution-environment binding: {error}"
+            ) from error
         spec = cls(
             workflow_id=payload["workflow_id"],
             steps=tuple(WorkflowStep.from_dict(item) for item in raw_steps),
             format_version=payload["format_version"],
+            source_tree=(
+                None
+                if payload.get("source_tree") is None
+                else SourceTreeBinding.from_dict(payload["source_tree"])
+            ),
+            environment=environment,
         )
         supplied = payload.get("spec_sha256")
         if supplied is not None and _digest("spec_sha256", supplied) != spec.spec_sha256:
@@ -619,6 +974,220 @@ class ArtifactDigest:
         }
 
 
+@dataclass(frozen=True)
+class SourceTreeFile:
+    """One immutable repository source file in a reproduction binding."""
+
+    path: str
+    sha256: str
+    bytes: int
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "path", _relative_path("source file path", self.path))
+        object.__setattr__(self, "sha256", _digest("source file sha256", self.sha256))
+        if (
+            isinstance(self.bytes, bool)
+            or not isinstance(self.bytes, int)
+            or self.bytes < 0
+        ):
+            raise WorkflowSpecError("source file bytes must be a non-negative integer")
+        pure = PurePosixPath(self.path)
+        allowed = self.path in SOURCE_TREE_REQUIRED_FILES or (
+            pure.suffix == ".py" and pure.parts[0] in SOURCE_TREE_ROOTS
+        )
+        if not allowed:
+            raise WorkflowSpecError(
+                f"source file is outside the execution-source policy: {self.path}"
+            )
+
+    def to_dict(self) -> Dict[str, object]:
+        return {
+            "bytes": self.bytes,
+            "path": self.path,
+            "sha256": self.sha256,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: Mapping[str, Any]) -> "SourceTreeFile":
+        _exact_keys(payload, ("bytes", "path", "sha256"), (), "source file")
+        return cls(
+            path=payload["path"],
+            sha256=payload["sha256"],
+            bytes=payload["bytes"],
+        )
+
+
+@dataclass(frozen=True)
+class SourceTreeBinding:
+    """Canonical inventory of every repository file able to execute workflow code."""
+
+    files: Tuple[SourceTreeFile, ...]
+    format_version: str = SOURCE_TREE_VERSION
+
+    def __post_init__(self) -> None:
+        if self.format_version != SOURCE_TREE_VERSION:
+            raise WorkflowSpecError("unsupported reproduction source-tree version")
+        files = tuple(self.files)
+        paths = tuple(item.path for item in files)
+        if not files or paths != tuple(sorted(paths)) or len(set(paths)) != len(paths):
+            raise WorkflowSpecError(
+                "source-tree files must be non-empty, unique, and path-sorted"
+            )
+        missing_required = set(SOURCE_TREE_REQUIRED_FILES).difference(paths)
+        missing_roots = {
+            root
+            for root in SOURCE_TREE_ROOTS
+            if not any(PurePosixPath(path).parts[0] == root for path in paths)
+        }
+        if missing_required or missing_roots:
+            raise WorkflowSpecError(
+                "source-tree binding omits required execution sources; "
+                f"files={sorted(missing_required)}, roots={sorted(missing_roots)}"
+            )
+        object.__setattr__(self, "files", files)
+
+    def _content_dict(self) -> Dict[str, object]:
+        return {
+            "files": [item.to_dict() for item in self.files],
+            "format_version": self.format_version,
+        }
+
+    @property
+    def source_tree_sha256(self) -> str:
+        return _canonical_sha256(self._content_dict())
+
+    def to_dict(self) -> Dict[str, object]:
+        payload = self._content_dict()
+        payload["source_tree_sha256"] = self.source_tree_sha256
+        return payload
+
+    @classmethod
+    def from_dict(cls, payload: Mapping[str, Any]) -> "SourceTreeBinding":
+        _exact_keys(
+            payload,
+            ("files", "format_version"),
+            ("source_tree_sha256",),
+            "source-tree binding",
+        )
+        raw_files = payload["files"]
+        if not isinstance(raw_files, list):
+            raise WorkflowSpecError("source-tree files must be an array")
+        binding = cls(
+            files=tuple(SourceTreeFile.from_dict(item) for item in raw_files),
+            format_version=payload["format_version"],
+        )
+        supplied = payload.get("source_tree_sha256")
+        if supplied is not None and (
+            _digest("source_tree_sha256", supplied) != binding.source_tree_sha256
+        ):
+            raise WorkflowIntegrityError("source-tree SHA-256 seal mismatch")
+        return binding
+
+
+def build_repository_source_tree_binding(repository_root: Path) -> SourceTreeBinding:
+    """Measure the complete first-party Python/script source tree deterministically."""
+
+    root = Path(repository_root).resolve()
+    if not root.is_dir() or root.is_symlink():
+        raise WorkflowIntegrityError(
+            f"repository root must be a regular directory: {root}"
+        )
+    candidates = []
+    for relative in SOURCE_TREE_REQUIRED_FILES:
+        candidates.append(root / relative)
+    for relative in SOURCE_TREE_ROOTS:
+        source_root = root / relative
+        if not source_root.is_dir() or source_root.is_symlink():
+            raise WorkflowIntegrityError(
+                f"required execution-source directory is absent or linked: {source_root}"
+            )
+        linked = next(
+            (
+                child
+                for child in sorted(
+                    source_root.rglob("*"), key=lambda item: item.as_posix()
+                )
+                if child.is_symlink()
+            ),
+            None,
+        )
+        if linked is not None:
+            raise WorkflowIntegrityError(
+                f"execution-source trees cannot contain symbolic links: {linked}"
+            )
+        candidates.extend(source_root.rglob("*.py"))
+    rows = []
+    for path in sorted(set(candidates), key=lambda item: item.as_posix()):
+        if path.is_symlink() or not path.is_file():
+            raise WorkflowIntegrityError(
+                f"execution source is absent, linked, or not a file: {path}"
+            )
+        try:
+            relative = path.relative_to(root).as_posix()
+        except ValueError as error:
+            raise WorkflowIntegrityError(
+                f"execution source escapes repository root: {path}"
+            ) from error
+        before = os.lstat(path)
+        digest = _sha256_file(path)
+        after = os.lstat(path)
+        identity_before = (
+            before.st_dev,
+            before.st_ino,
+            before.st_mode,
+            before.st_size,
+            before.st_mtime_ns,
+        )
+        identity_after = (
+            after.st_dev,
+            after.st_ino,
+            after.st_mode,
+            after.st_size,
+            after.st_mtime_ns,
+        )
+        if identity_before != identity_after or path.is_symlink():
+            raise WorkflowIntegrityError(
+                f"execution source changed while it was being measured: {path}"
+            )
+        rows.append(
+            SourceTreeFile(
+                path=relative,
+                sha256=digest,
+                bytes=after.st_size,
+            )
+        )
+    return SourceTreeBinding(files=tuple(rows))
+
+
+def verify_repository_source_tree(
+    expected: SourceTreeBinding,
+    repository_root: Path,
+) -> SourceTreeBinding:
+    """Recompute a bound source tree and reject additions, removals, or changes."""
+
+    measured = build_repository_source_tree_binding(repository_root)
+    expected_by_path = {item.path: item for item in expected.files}
+    measured_by_path = {item.path: item for item in measured.files}
+    missing = sorted(set(expected_by_path).difference(measured_by_path))
+    added = sorted(set(measured_by_path).difference(expected_by_path))
+    changed = sorted(
+        path
+        for path in set(expected_by_path).intersection(measured_by_path)
+        if expected_by_path[path] != measured_by_path[path]
+    )
+    if (
+        missing
+        or added
+        or changed
+        or measured.source_tree_sha256 != expected.source_tree_sha256
+    ):
+        raise WorkflowIntegrityError(
+            "repository execution source tree changed after workflow binding; "
+            f"missing={missing}, added={added}, changed={changed}"
+        )
+    return measured
+
+
 def load_workflow_spec(path: Path) -> WorkflowSpec:
     source = Path(path)
     try:
@@ -637,15 +1206,23 @@ class WorkflowBinding:
     """A materialized workflow plus an audit summary of its real bindings."""
 
     workflow: WorkflowSpec
+    environment_snapshot_sha256: str
+    installed_distributions_bound: int
     repository_artifacts_verified: int
+    repository_source_files_bound: int
+    repository_source_tree_sha256: str
     workspace_artifacts_bound: int
     workspace_bindings: Mapping[str, str]
 
     def to_dict(self, output_path: Path) -> Dict[str, object]:
         return {
             "format_version": WORKFLOW_BINDING_VERSION,
+            "environment_snapshot_sha256": self.environment_snapshot_sha256,
+            "installed_distributions_bound": self.installed_distributions_bound,
             "output": str(Path(output_path).resolve()),
             "repository_artifacts_verified": self.repository_artifacts_verified,
+            "repository_source_files_bound": self.repository_source_files_bound,
+            "repository_source_tree_sha256": self.repository_source_tree_sha256,
             "spec_sha256": self.workflow.spec_sha256,
             "workspace_artifacts_bound": self.workspace_artifacts_bound,
             "workspace_bindings": dict(sorted(self.workspace_bindings.items())),
@@ -672,6 +1249,13 @@ def bind_workflow_spec(
         repository_root=repository_root,
         workspace_root=workspace_root,
     )
+    source_tree = build_repository_source_tree_binding(repository_root)
+    try:
+        environment = capture_environment_snapshot()
+    except EnvironmentSnapshotError as error:
+        raise WorkflowIntegrityError(
+            f"cannot capture the reproduction environment: {error}"
+        ) from error
     declared_outputs = {
         artifact.logical_key for step in template.steps for artifact in step.outputs
     }
@@ -732,6 +1316,8 @@ def bind_workflow_spec(
         workflow_id=template.workflow_id,
         steps=tuple(bound_steps),
         format_version=template.format_version,
+        source_tree=source_tree,
+        environment=environment,
     )
     readable_bindings = MappingProxyType(
         {
@@ -739,9 +1325,18 @@ def bind_workflow_spec(
             for (scope, path), digest in sorted(workspace_digests.items())
         }
     )
+    verify_repository_source_tree(source_tree, repository_root)
+    try:
+        verify_environment_snapshot(environment)
+    except EnvironmentSnapshotError as error:
+        raise WorkflowIntegrityError(str(error)) from error
     return WorkflowBinding(
         workflow=bound,
+        environment_snapshot_sha256=environment.snapshot_sha256,
+        installed_distributions_bound=len(environment.distributions),
         repository_artifacts_verified=len(repository_verified),
+        repository_source_files_bound=len(source_tree.files),
+        repository_source_tree_sha256=source_tree.source_tree_sha256,
         workspace_artifacts_bound=len(workspace_digests),
         workspace_bindings=readable_bindings,
     )
@@ -771,6 +1366,15 @@ def bind_workflow_file(
     reloaded = load_workflow_spec(destination)
     if reloaded.to_dict() != binding.workflow.to_dict():
         raise WorkflowIntegrityError("bound workflow changed during serialization")
+    if reloaded.source_tree is None:
+        raise WorkflowIntegrityError("bound workflow lost its source-tree binding")
+    if reloaded.environment is None:
+        raise WorkflowIntegrityError("bound workflow lost its environment binding")
+    verify_repository_source_tree(reloaded.source_tree, repository_root)
+    try:
+        verify_environment_snapshot(reloaded.environment)
+    except EnvironmentSnapshotError as error:
+        raise WorkflowIntegrityError(str(error)) from error
     return binding
 
 
@@ -933,9 +1537,49 @@ class ReproductionWorkflowRunner:
             if artifact.scope == "repository"
             else self.workspace_root
         )
-        path = (root / artifact.path).resolve()
+        # Retain the lexical path until all existing components have been
+        # checked. Resolving first would erase evidence that a path inside the
+        # configured root was reached through a symbolic link.
+        relative = PurePosixPath(artifact.path)
+        path = root.joinpath(*relative.parts)
         self._require_inside(path, root, f"artifact {artifact.path}")
+        current = root
+        for part in relative.parts:
+            current = current / part
+            if current.is_symlink():
+                raise WorkflowIntegrityError(
+                    f"artifact paths cannot traverse symbolic links: {current}"
+                )
         return path
+
+    def _verify_source_tree(
+        self, *, require_bound: bool
+    ) -> Optional[SourceTreeBinding]:
+        binding = self.spec.source_tree
+        if binding is None:
+            if require_bound:
+                raise WorkflowIntegrityError(
+                    "workflow has no repository source-tree binding; run "
+                    "bind-reproduction-workflow before execution"
+                )
+            return None
+        return verify_repository_source_tree(binding, self.repository_root)
+
+    def _verify_environment(
+        self, *, require_bound: bool
+    ) -> Optional[EnvironmentSnapshot]:
+        binding = self.spec.environment
+        if binding is None:
+            if require_bound:
+                raise WorkflowIntegrityError(
+                    "workflow has no execution-environment binding; run "
+                    "bind-reproduction-workflow before execution"
+                )
+            return None
+        try:
+            return verify_environment_snapshot(binding)
+        except EnvironmentSnapshotError as error:
+            raise WorkflowIntegrityError(str(error)) from error
 
     def _measure_artifact(
         self,
@@ -1046,7 +1690,15 @@ class ReproductionWorkflowRunner:
             "created_at": created,
             "current_step": None,
             "format_version": WORKFLOW_STATE_VERSION,
+            "environment_snapshot_sha256": (
+                self.spec.environment.snapshot_sha256
+                if self.spec.environment is not None
+                else None
+            ),
             "repository_root": str(self.repository_root),
+            "repository_source_tree_sha256": self.spec.source_tree.source_tree_sha256
+            if self.spec.source_tree is not None
+            else None,
             "revision": 0,
             "spec_sha256": self.spec.spec_sha256,
             "status": "pending",
@@ -1110,8 +1762,10 @@ class ReproductionWorkflowRunner:
         expected = {
             "created_at",
             "current_step",
+            "environment_snapshot_sha256",
             "format_version",
             "repository_root",
+            "repository_source_tree_sha256",
             "revision",
             "spec_sha256",
             "state_sha256",
@@ -1128,6 +1782,18 @@ class ReproductionWorkflowRunner:
             or payload["workflow_id"] != self.spec.workflow_id
             or payload["spec_sha256"] != self.spec.spec_sha256
             or payload["repository_root"] != str(self.repository_root)
+            or payload["environment_snapshot_sha256"]
+            != (
+                self.spec.environment.snapshot_sha256
+                if self.spec.environment is not None
+                else None
+            )
+            or payload["repository_source_tree_sha256"]
+            != (
+                self.spec.source_tree.source_tree_sha256
+                if self.spec.source_tree is not None
+                else None
+            )
             or payload["workspace_root"] != str(self.workspace_root)
         ):
             raise WorkflowIntegrityError("workflow state belongs to another execution")
@@ -1414,6 +2080,8 @@ class ReproductionWorkflowRunner:
     def _execute_step(
         self, step: WorkflowStep, state: Dict[str, Any]
     ) -> None:
+        self._verify_source_tree(require_bound=True)
+        self._verify_environment(require_bound=True)
         for dependency in step.needs:
             if state["steps"][dependency]["status"] != "completed":
                 raise WorkflowIntegrityError(
@@ -1501,6 +2169,8 @@ class ReproductionWorkflowRunner:
             raise WorkflowExecutionError(f"step {step.step_id} failed: {error_text}")
 
         try:
+            self._verify_source_tree(require_bound=True)
+            self._verify_environment(require_bound=True)
             outputs = [self._measure_artifact(item).to_dict() for item in step.outputs]
         except WorkflowIntegrityError as error:
             record["error"] = str(error)
@@ -1521,6 +2191,8 @@ class ReproductionWorkflowRunner:
     def plan(self, *, check_files: bool = False) -> Dict[str, object]:
         """Return a static plan or a non-mutating readiness dry run."""
 
+        measured_source_tree = self._verify_source_tree(require_bound=check_files)
+        measured_environment = self._verify_environment(require_bound=check_files)
         state: Optional[Dict[str, Any]] = None
         if check_files and self.state_path.is_file():
             state = self._load_state()
@@ -1575,7 +2247,25 @@ class ReproductionWorkflowRunner:
         return {
             "check_files": check_files,
             "format_version": WORKFLOW_PLAN_VERSION,
+            "environment_snapshot_sha256": (
+                None
+                if measured_environment is None
+                else measured_environment.snapshot_sha256
+            ),
+            "installed_distributions": (
+                0
+                if measured_environment is None
+                else len(measured_environment.distributions)
+            ),
             "repository_root": str(self.repository_root),
+            "repository_source_files": (
+                0 if measured_source_tree is None else len(measured_source_tree.files)
+            ),
+            "repository_source_tree_sha256": (
+                None
+                if measured_source_tree is None
+                else measured_source_tree.source_tree_sha256
+            ),
             "spec_sha256": self.spec.spec_sha256,
             "state_path": str(self.state_path),
             "steps": rows,
@@ -1600,6 +2290,8 @@ class ReproductionWorkflowRunner:
     def run(self, *, resume: bool = False) -> Dict[str, object]:
         """Execute every pending node and return the sealed terminal state."""
 
+        self._verify_source_tree(require_bound=True)
+        self._verify_environment(require_bound=True)
         self.workspace_root.mkdir(parents=True, exist_ok=True)
         with _StateLock(self.state_path, self.spec.workflow_id):
             if self.state_path.exists():
@@ -1644,6 +2336,11 @@ __all__ = [
     "DIRECTORY_DIGEST_VERSION",
     "GateSpec",
     "ReproductionWorkflowRunner",
+    "SOURCE_TREE_REQUIRED_FILES",
+    "SOURCE_TREE_ROOTS",
+    "SOURCE_TREE_VERSION",
+    "SourceTreeBinding",
+    "SourceTreeFile",
     "WORKFLOW_BINDING_VERSION",
     "WORKFLOW_PLAN_VERSION",
     "WORKFLOW_SPEC_VERSION",
@@ -1659,5 +2356,7 @@ __all__ = [
     "WorkflowStep",
     "bind_workflow_file",
     "bind_workflow_spec",
+    "build_repository_source_tree_binding",
     "load_workflow_spec",
+    "verify_repository_source_tree",
 ]

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/execution_record.schema.json",
+  "title": "AttackWeaver source-bound execution record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "commands",
+    "cwd",
+    "environment_sha256",
+    "format_version",
+    "output_kind",
+    "record_sha256",
+    "request_sha256",
+    "run_id",
+    "seed",
+    "sources",
+    "spec_sha256"
+  ],
+  "properties": {
+    "commands": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "argv",
+          "command_id",
+          "command_source_roles",
+          "input_roles",
+          "output_roles",
+          "returncode",
+          "stderr_role",
+          "stdout_role"
+        ],
+        "properties": {
+          "argv": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+          "command_id": {"$ref": "#/$defs/text"},
+          "command_source_roles": {"$ref": "#/$defs/roles"},
+          "input_roles": {"$ref": "#/$defs/roles"},
+          "output_roles": {"$ref": "#/$defs/roles"},
+          "returncode": {"const": 0},
+          "stderr_role": {"$ref": "#/$defs/text"},
+          "stdout_role": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "cwd": {"$ref": "#/$defs/absolutePath"},
+    "environment_sha256": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/sha256"}
+    },
+    "format_version": {"const": "attackweaver.execution-record.v1"},
+    "output_kind": {"enum": ["experiment", "paper_cell"]},
+    "record_sha256": {"$ref": "#/$defs/sha256"},
+    "request_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "run_id": {"$ref": "#/$defs/text"},
+    "seed": {"type": "integer", "minimum": 0},
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file_sha256", "kind", "path", "role"],
+        "properties": {
+          "file_sha256": {"$ref": "#/$defs/sha256"},
+          "kind": {"enum": ["command_source", "input", "output", "stderr", "stdout"]},
+          "path": {"$ref": "#/$defs/absolutePath"},
+          "role": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "spec_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "absolutePath": {"type": "string", "pattern": "^/"},
+    "roles": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/text"}
+    },
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "minLength": 1}
+  }
+}

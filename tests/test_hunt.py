@@ -1,3 +1,5 @@
+import hashlib
+
 import pytest
 import torch
 
@@ -5,11 +7,71 @@ from attackweaver.backends import DeterministicScoreBackend
 from attackweaver.cli import _hunt_payload
 from attackweaver.config import MatchingConfig, PartitionConfig
 from attackweaver.embedding import TransEConfig, TransEEmbedder
-from attackweaver.hunt import AttackWeaverPipeline
+from attackweaver.graph import CanonicalTriple
+from attackweaver.hunt import AttackWeaverPipeline, HuntPipelineError
 from attackweaver.matching import AttackWeaverMatcher
 from attackweaver.partition import PartitionResult
 from attackweaver.pipeline import IdentifiedAuditEvent, build_grounded_graph
 from attackweaver.resource_monitor import ResourcePolicy, StageResourceBook
+from attackweaver.query import (
+    ExpertReviewRecord,
+    QueryGraphArtifact,
+    canonical_graph_sha256,
+    compute_review_consensus_sha256,
+)
+
+
+def _sha(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _reviewed_query(graph, attack_nodes, attack_edges) -> QueryGraphArtifact:
+    report_sha256 = _sha("report")
+    audit_sha256 = _sha("audit")
+    extracted_sha256 = _sha("extracted")
+    graph_sha256 = canonical_graph_sha256(graph)
+    consensus = compute_review_consensus_sha256(
+        approved=True,
+        report_source_id="report:test",
+        report_sha256=report_sha256,
+        audit_source_id="audit:test",
+        audit_sha256=audit_sha256,
+        extracted_query_sha256=extracted_sha256,
+        verified_query_sha256=graph_sha256,
+        attack_node_ids=attack_nodes,
+        attack_edges=attack_edges,
+    )
+    reviews = tuple(
+        ExpertReviewRecord(
+            reviewer_id=f"reviewer-{index}",
+            reviewer_role="doctoral_researcher_in_system_security",
+            independent_review_sha256=_sha(f"independent-{index}"),
+            report_source_id="report:test",
+            report_sha256=report_sha256,
+            audit_source_id="audit:test",
+            audit_sha256=audit_sha256,
+            extracted_query_sha256=extracted_sha256,
+            verified_query_sha256=graph_sha256,
+            attack_node_ids=tuple(attack_nodes),
+            attack_edges=tuple(attack_edges),
+            consensus_approved=True,
+            consensus_sha256=consensus,
+        )
+        for index in range(3)
+    )
+    return QueryGraphArtifact(
+        artifact_id="query:test",
+        report_source_id="report:test",
+        report_sha256=report_sha256,
+        audit_source_id="audit:test",
+        audit_sha256=audit_sha256,
+        extractor_name="test-extractor",
+        extractor_version="1",
+        extractor_config_sha256=_sha("extractor-config"),
+        extracted_query_sha256=extracted_sha256,
+        graph=graph,
+        reviews=reviews,
+    )
 
 
 def _embedder(query, provenance):
@@ -80,6 +142,74 @@ def test_hunt_runs_partition_match_and_global_grounded_reasoning() -> None:
     assert payload["partition"]["communities"] == [
         ["file:payload", "process:browser"]
     ]
+
+
+def test_hunt_requires_reviewed_attack_nodes_and_edges_in_built_full_graph() -> None:
+    events = (
+        IdentifiedAuditEvent(
+            "event-1", "browser", "PROCESS", "payload", "FILE", "write", 1
+        ),
+    )
+    graph = build_grounded_graph(events).graph
+    embedder = _embedder(graph, graph)
+    matcher = AttackWeaverMatcher(
+        8, 8, MatchingConfig(match_threshold=1e-6)
+    ).eval()
+    pipeline = AttackWeaverPipeline(
+        embedder=embedder,
+        matcher=matcher,
+        partition_config=PartitionConfig(seed=13),
+        reasoning_backend=DeterministicScoreBackend(("WRITE",)),
+        partitioner=_one_community,
+    )
+    attack_nodes = ("process:browser", "file:payload")
+    attack_edges = (
+        CanonicalTriple("process:browser", "WRITE", "file:payload"),
+    )
+    reviewed = _reviewed_query(graph, attack_nodes, attack_edges)
+
+    result = pipeline.hunt(
+        "The browser writes a payload.",
+        graph,
+        events,
+        required_reviewed_query=reviewed,
+    )
+    containment = result.manifest.reviewed_query_containment
+    assert containment is not None
+    assert containment["contained"] is True
+    assert containment["review_consensus_sha256"] == reviewed.consensus_sha256
+    assert containment["query_artifact_sha256"] == reviewed.artifact_sha256
+    assert containment["attack_node_count"] == 2
+    assert containment["attack_edge_count"] == 1
+    assert _hunt_payload(result)["manifest"][
+        "reviewed_query_containment"
+    ] == dict(containment)
+
+    missing_node = _reviewed_query(
+        graph,
+        ("process:browser", "file:missing"),
+        (CanonicalTriple("process:browser", "WRITE", "file:missing"),),
+    )
+    with pytest.raises(HuntPipelineError, match="missing attack nodes"):
+        pipeline.hunt(
+            "The browser writes a payload.",
+            graph,
+            events,
+            required_reviewed_query=missing_node,
+        )
+
+    missing_edge = _reviewed_query(
+        graph,
+        attack_nodes,
+        (CanonicalTriple("process:browser", "READ", "file:payload"),),
+    )
+    with pytest.raises(HuntPipelineError, match="missing attack edges"):
+        pipeline.hunt(
+            "The browser writes a payload.",
+            graph,
+            events,
+            required_reviewed_query=missing_edge,
+        )
 
 
 def test_hunt_validates_asset_hashes_and_requires_eval_mode() -> None:

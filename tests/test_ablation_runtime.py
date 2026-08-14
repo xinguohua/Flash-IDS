@@ -14,6 +14,8 @@ from attackweaver.ablation_runtime import (
     AblationRuntimeManifest,
     BackendAsset,
     DeterministicWord2Vec,
+    PROCESS_ROOTED_CANDIDATE_CONFIG,
+    PROCESS_ROOTED_PROTOCOL_ID,
     ReasoningBudget,
     Word2VecConfig,
     build_ablation_runtime,
@@ -27,6 +29,7 @@ from attackweaver.ablations import (
     one_factor_ablation_matrix,
 )
 from attackweaver.config import MatchingConfig, PartitionConfig
+from attackweaver.cli import _load_rq3_ablation
 from attackweaver.graph import AuditEvent, build_canonical_graph
 from attackweaver.matching import AttackWeaverMatcher, GraphTensor
 from attackweaver.partition import weighted_projection
@@ -241,7 +244,22 @@ def test_three_partition_variants_execute_distinct_projections_and_scopes() -> N
         node.id for node in assets.canonical_graph.nodes if node.type.value == "process"
     }
     assert set(process_level.node_scope) == process_ids
-    assert set().union(*process_level.result.communities) == process_ids
+    assert process_level.algorithm == PROCESS_ROOTED_PROTOCOL_ID
+    assert len(process_level.result.communities) == len(process_ids)
+    for root_id, candidate in zip(
+        sorted(process_ids), process_level.result.communities
+    ):
+        assert root_id in candidate
+    assert any(
+        node_id.startswith("file:")
+        for candidate in process_level.result.communities
+        for node_id in candidate
+    )
+    assert any(
+        left.intersection(right)
+        for index, left in enumerate(process_level.result.communities)
+        for right in process_level.result.communities[index + 1 :]
+    )
     assert len(process_level.node_scope) < len(assets.canonical_graph.nodes)
 
 
@@ -365,7 +383,35 @@ def test_ablation_config_file_enumerates_exactly_ten_single_factor_variants() ->
     with open("configs/ablations.json", "r", encoding="utf-8") as handle:
         payload = json.load(handle)
     assert payload["schema_version"] == "attackweaver.rq3-ablations.v1"
+    assert payload["runtime"]["process_rooted_candidate"] == dict(
+        PROCESS_ROOTED_CANDIDATE_CONFIG
+    )
     assert len(payload["variants"]) == 10
     assert len({item["experiment_id"] for item in payload["variants"]}) == 10
     expected = {config.experiment_id for config in one_factor_ablation_matrix()[1:]}
     assert {item["experiment_id"] for item in payload["variants"]} == expected
+
+
+def test_cli_rejects_process_root_registry_that_differs_from_provider(
+    tmp_path,
+) -> None:
+    with open("configs/ablations.json", "r", encoding="utf-8") as handle:
+        payload = json.load(handle)
+    process_id = next(
+        row["experiment_id"]
+        for row in payload["variants"]
+        if row["partition"] == "process_level"
+    )
+    valid_path = tmp_path / "valid-ablations.json"
+    valid_path.write_text(json.dumps(payload), encoding="utf-8")
+    config, runtime = _load_rq3_ablation(valid_path, process_id)
+    assert config.partition is PartitionVariant.PROCESS_LEVEL
+    assert runtime["process_rooted_candidate"] == dict(
+        PROCESS_ROOTED_CANDIDATE_CONFIG
+    )
+
+    payload["runtime"]["process_rooted_candidate"]["radius"] = 1
+    invalid_path = tmp_path / "invalid-ablations.json"
+    invalid_path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="differs from the executable provider"):
+        _load_rq3_ablation(invalid_path, process_id)

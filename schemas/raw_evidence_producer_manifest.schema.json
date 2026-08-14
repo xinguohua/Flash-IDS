@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xinguohua/Flash-IDS/schemas/raw_evidence_producer_manifest.schema.json",
+  "title": "AttackWeaver raw-evidence producer manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "community_prediction",
+    "domain",
+    "execution_record",
+    "execution_llm_required",
+    "execution_required_stages",
+    "execution_trace",
+    "explanations",
+    "format_version",
+    "ground_truth",
+    "manifest_sha256",
+    "output_kind",
+    "predictions",
+    "pricing",
+    "pricing_source_document",
+    "request_sha256",
+    "run_id",
+    "seed",
+    "spec_sha256",
+    "unit_id",
+    "usage_sources"
+  ],
+  "properties": {
+    "community_prediction": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/binding"}]},
+    "domain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset_name",
+        "domain_sha256",
+        "file_sha256",
+        "output_id",
+        "path",
+        "template_file_sha256"
+      ],
+      "properties": {
+        "asset_name": {"$ref": "#/$defs/text"},
+        "domain_sha256": {"$ref": "#/$defs/sha256"},
+        "file_sha256": {"$ref": "#/$defs/sha256"},
+        "output_id": {
+          "oneOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]
+        },
+        "path": {"$ref": "#/$defs/path"},
+        "template_file_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "execution_record": {"$ref": "#/$defs/fileBinding"},
+    "execution_llm_required": {"type": "boolean"},
+    "execution_required_stages": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/text"}
+    },
+    "execution_trace": {"$ref": "#/$defs/binding"},
+    "explanations": {"type": "array", "items": {"$ref": "#/$defs/scenarioBinding"}},
+    "format_version": {"const": "attackweaver.raw-evidence-producer-manifest.v3"},
+    "ground_truth": {"type": "array", "items": {"$ref": "#/$defs/assetBinding"}},
+    "manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "output_kind": {"enum": ["experiment", "paper_cell"]},
+    "predictions": {"type": "array", "items": {"$ref": "#/$defs/binding"}},
+    "pricing": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/assetBinding"}]},
+    "pricing_source_document": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/fileBinding"}]
+    },
+    "request_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "run_id": {"$ref": "#/$defs/text"},
+    "seed": {"type": "integer", "minimum": 0},
+    "spec_sha256": {"$ref": "#/$defs/sha256"},
+    "unit_id": {"$ref": "#/$defs/text"},
+    "usage_sources": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/usageBinding"}
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "minLength": 1},
+    "path": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"},
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_sha256", "file_sha256", "path"],
+      "properties": {
+        "artifact_sha256": {"$ref": "#/$defs/sha256"},
+        "file_sha256": {"$ref": "#/$defs/sha256"},
+        "path": {"$ref": "#/$defs/path"}
+      }
+    },
+    "fileBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file_sha256", "path"],
+      "properties": {
+        "file_sha256": {"$ref": "#/$defs/sha256"},
+        "path": {"$ref": "#/$defs/path"}
+      }
+    },
+    "assetBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_sha256", "asset_name", "file_sha256", "path"],
+      "properties": {
+        "artifact_sha256": {"$ref": "#/$defs/sha256"},
+        "asset_name": {"$ref": "#/$defs/text"},
+        "file_sha256": {"$ref": "#/$defs/sha256"},
+        "path": {"$ref": "#/$defs/path"}
+      }
+    },
+    "scenarioBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_sha256", "file_sha256", "path", "scenario_id"],
+      "properties": {
+        "artifact_sha256": {"$ref": "#/$defs/sha256"},
+        "file_sha256": {"$ref": "#/$defs/sha256"},
+        "path": {"$ref": "#/$defs/path"},
+        "scenario_id": {"$ref": "#/$defs/text"}
+      }
+    },
+    "usageBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_sha256",
+        "file_sha256",
+        "path",
+        "source_payload_file_sha256",
+        "source_payload_path"
+      ],
+      "properties": {
+        "artifact_sha256": {"$ref": "#/$defs/sha256"},
+        "file_sha256": {"$ref": "#/$defs/sha256"},
+        "path": {"$ref": "#/$defs/path"},
+        "source_payload_file_sha256": {"$ref": "#/$defs/sha256"},
+        "source_payload_path": {"$ref": "#/$defs/path"}
+      }
+    }
+  }
+}
