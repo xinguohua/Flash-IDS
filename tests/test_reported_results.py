@@ -216,7 +216,7 @@ def test_website_dataset_summary_restores_all_release_views() -> None:
 
 
 def test_rq4_dataset_profiles_preserve_reported_defaults_and_provenance() -> None:
-    profile_path = REPORTED / "rq4" / "by_dataset" / "paper_aligned_profiles.csv"
+    profile_path = REPORTED / "rq4" / "by_dataset" / "sensitivity.csv"
     with profile_path.open(newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     with (REPORTED / "website_dataset_summary.csv").open(
@@ -240,16 +240,27 @@ def test_rq4_dataset_profiles_preserve_reported_defaults_and_provenance() -> Non
         assert len(dataset_rows) == 25
         assert sum(row["is_default"] == "true" for row in dataset_rows) == 5
 
-    e3_rows = [row for row in rows if row["dataset"] == "E3-Trace"]
-    companion_rows = [row for row in rows if row["dataset"] != "E3-Trace"]
-    assert {row["profile_class"] for row in e3_rows} == {
-        "manuscript_reported_e3_trace_sensitivity"
-    }
-    assert {row["is_normalized_companion"] for row in e3_rows} == {"false"}
-    assert {row["profile_class"] for row in companion_rows} == {
-        "paper_aligned_normalized_companion"
-    }
-    assert {row["is_normalized_companion"] for row in companion_rows} == {"true"}
+    with (profile_path.parent / "RQ4.csv").open(encoding="utf-8", newline="") as handle:
+        supplied = list(csv.DictReader(handle))
+
+    def key(row):
+        return row["dataset"], row["parameter_key"], row["sweep_index"]
+
+    inputs = {key(row): row for row in supplied}
+    assert len(inputs) == len(supplied) == 160
+    assert len({key(row) for row in rows}) == 200
+    assert {key(row) for row in rows if row["is_default"] == "false"} == set(inputs)
+    for row in rows:
+        if row["is_default"] == "true":
+            assert row["source"] == "website_dataset_summary.csv"
+            assert row["sweep_index"] == "2"
+        else:
+            assert row["source"] == "RQ4.csv"
+            for field, value in inputs[key(row)].items():
+                if field == "parameter_value":
+                    assert Decimal(row[field]) == Decimal(value)
+                else:
+                    assert row[field] == value
 
     metric_fields = {
         "accuracy_percent": "accuracy_mean",
@@ -279,17 +290,6 @@ def test_rq4_dataset_profiles_preserve_reported_defaults_and_provenance() -> Non
         )
         assert Decimal(row["time_seconds"]) == Decimal(summary[time_field])
 
-    provenance = json.loads(
-        (REPORTED / "rq4" / "by_dataset" / "provenance.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    assert provenance["dataset_order"] == list(RQ4_DATASET_ORDER)
-    companion = provenance["profile_classes"][
-        "paper_aligned_normalized_companion"
-    ]
-    assert companion["independent_sensitivity_measurement"] is False
-
 
 def test_rq4_dataset_figures_and_website_carousel_are_complete() -> None:
     figure_dir = REPORTED / "rq4" / "by_dataset"
@@ -310,10 +310,13 @@ def test_rq4_dataset_figures_and_website_carousel_are_complete() -> None:
         for suffix in ("png", "pdf"):
             relative = f"rq4/by_dataset/{stem}.{suffix}"
             assert relative in manifest["files"]
-        assert f"rq4/by_dataset/{stem}.png" in website
 
-    assert website.count('data-figure-index="') == 8
-    assert "rq4/by_dataset/provenance.json" in website
+    visible = {"hyperparameters_e5_theia", "hyperparameters_e5_cadets",
+               "hyperparameters_atlas", "hyperparameters_optc"}
+    for stem in RQ4_DATASET_STEMS:
+        assert (f"rq4/by_dataset/{stem}.png" in website) == (stem in visible)
+    assert website.count("data-src=") == 4
+    assert "<a " not in website
     assert 'id="figure-image"' in website
     assert 'id="figure-link"' not in website
     assert "Open full resolution" not in website
