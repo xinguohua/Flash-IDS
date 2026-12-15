@@ -40,8 +40,8 @@ PAYLOADS = (
     "rq4/search_depth_e3_trace.csv",
     "rq4/search_width_e3_trace.csv",
     "rq4/subgraph_size_e3_trace.csv",
-    "rq4/by_dataset/paper_aligned_profiles.csv",
-    "rq4/by_dataset/provenance.json",
+    "rq4/by_dataset/sensitivity.csv",
+    "rq4/by_dataset/RQ4.csv",
     *tuple(
         f"rq4/by_dataset/{stem}.{suffix}"
         for stem in RQ4_BY_DATASET_STEMS
@@ -63,14 +63,12 @@ PAYLOADS = (
 
 
 def provenance_override(relative: str) -> Optional[str]:
-    if relative == "rq4/by_dataset/paper_aligned_profiles.csv":
-        return "mixed_reported_reference_and_normalized_companion"
-    if relative == "rq4/by_dataset/provenance.json":
-        return "machine_readable_profile_provenance"
-    if relative.startswith("rq4/by_dataset/hyperparameters_e3_trace."):
-        return "manuscript_reported_e3_trace_sensitivity_figure"
+    if relative == "rq4/by_dataset/RQ4.csv":
+        return "author_supplied_sensitivity"
+    if relative == "rq4/by_dataset/sensitivity.csv":
+        return "sensitivity_with_reported_defaults"
     if relative.startswith("rq4/by_dataset/hyperparameters_"):
-        return "paper_aligned_normalized_companion"
+        return "sensitivity_figure"
     return None
 
 

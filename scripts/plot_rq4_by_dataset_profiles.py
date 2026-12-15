@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the eight paper-aligned RQ4 five-panel figure assets from CSV."""
+"""Render the eight RQ4 five-panel figure assets from CSV."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from matplotlib.patches import Patch
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INPUT = (
-    ROOT / "results" / "reported" / "rq4" / "by_dataset" / "paper_aligned_profiles.csv"
+    ROOT / "results" / "reported" / "rq4" / "by_dataset" / "sensitivity.csv"
 )
 DEFAULT_OUTPUT = ROOT / "results" / "reported" / "rq4" / "by_dataset"
 PANEL_LABELS = ("a", "b", "c", "d", "e")
@@ -56,8 +56,7 @@ EXPECTED_FIELDS = {
     *GRAPH_METRICS,
     "time_seconds",
     "time_kind",
-    "profile_class",
-    "is_normalized_companion",
+    "source",
 }
 
 
@@ -234,10 +233,9 @@ def metric_handles(fields: tuple[str, ...]) -> list[Patch]:
     ]
 
 
-def add_legend_and_provenance(
+def add_legend(
     axis,
     dataset: str,
-    profile_class: str,
 ) -> None:
     axis.axis("off")
     time_handle = Line2D(
@@ -272,23 +270,14 @@ def add_legend_and_provenance(
         handlelength=2.2,
     )
 
-    if profile_class == "manuscript_reported_e3_trace_sensitivity":
-        profile_text = "Paper-reported E3-Trace sensitivity series"
-    elif profile_class == "paper_aligned_normalized_companion":
-        profile_text = (
-            "Paper-aligned normalized companion\n"
-            "Operating-point anchor × E3-Trace relative response"
-        )
-    else:
-        raise ValueError(f"unsupported profile class: {profile_class}")
     axis.text(
         0.5,
-        0.10,
-        f"Dataset: {dataset}\nProfile: {profile_text}\nBold x tick: paper default",
+        0.15,
+        dataset,
         transform=axis.transAxes,
         ha="center",
         va="center",
-        fontsize=9.5,
+        fontsize=14, fontweight="bold",
         linespacing=1.45,
         color="#333333",
     )
@@ -299,11 +288,6 @@ def render_dataset(
     parameter_rows: list[list[dict[str, str]]],
     output_dir: Path,
 ) -> tuple[Path, Path]:
-    profile_classes = {row["profile_class"] for group in parameter_rows for row in group}
-    if len(profile_classes) != 1:
-        raise ValueError(f"{dataset} mixes profile classes")
-    profile_class = next(iter(profile_classes))
-
     fig, axes = plt.subplots(2, 3, figsize=(18, 9))
     data_axes = [axes[0, 0], axes[0, 1], axes[0, 2], axes[1, 0], axes[1, 1]]
     for axis, panel_label, rows in zip(
@@ -312,7 +296,7 @@ def render_dataset(
         parameter_rows,
     ):
         draw_parameter_panel(axis, panel_label, rows)
-    add_legend_and_provenance(axes[1, 2], dataset, profile_class)
+    add_legend(axes[1, 2], dataset)
     fig.subplots_adjust(
         left=0.055,
         right=0.955,
@@ -341,7 +325,7 @@ def render_dataset(
             "Producer": "AttackWeaver",
             "CreationDate": fixed_time,
             "ModDate": fixed_time,
-            "Subject": profile_class,
+            "Subject": f"{dataset} parameter sensitivity",
         },
     )
     plt.close(fig)
