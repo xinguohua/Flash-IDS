@@ -200,7 +200,7 @@ evaluator, timing, and resource identities.
 | `results/reported/manuscript_results.csv` | `2f9520eafceb18770d73e90b9c92d568b1eb536ef4a3c34164edb4c44808ba5d` |
 | `results/reported/rq4/by_dataset/sensitivity.csv` | `5364d44bf6dc35c77412986e04113243808a9d0ccc8ab476e7a76a15b181aa1d` |
 | `results/reported/rq4/by_dataset/RQ4.csv` | `b8513ae98e89ce06d8624d9a913b169c7dda8b3f95fda22049f2beb2dc8ebe15` |
-| `results/reported/manifest.json` | `c8af0ac9084ca2ed6c413d5dfa197cd9bc7d4ccc5201b86afe1336f7894c0bfc` |
+| `results/reported/manifest.json` | `af4af73810749f354a6bcd6e18d66dea9a342eb501c728cf91c565041746302e` |
 
 The result manifest binds all 43 released tables and figures to byte lengths, record counts where applicable, SHA-256 digests,
 file-level provenance classes, and the manuscript digest.
