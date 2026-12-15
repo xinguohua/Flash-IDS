@@ -30,7 +30,7 @@ METRICS = {
     "precision_percent": ("Precision", "#EE6677", "//"),
     "recall_percent": ("Recall", "#228833", "\\\\"),
     "coverage_percent": ("Cov", "#CCBB44", "xx"),
-    "workload_reduction_percent": ("WR", "#AA3377", ".."),
+    "workload_reduction_percent": ("ISR", "#AA3377", ".."),
 }
 GRAPH_METRICS = (
     "accuracy_percent",
