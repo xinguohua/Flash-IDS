@@ -20,14 +20,8 @@ AttackWeaver project page and the paper-to-code checks.
   search depth, and search width.
 - `rq4/figures/hyperparameters_e3_trace.{png,pdf}` is the corresponding
   publication figure in raster and vector form.
-- `rq4/by_dataset/paper_aligned_profiles.csv` and
-  `rq4/by_dataset/hyperparameters_*.{png,pdf}` provide eight five-panel
-  carousel assets at the current `gamma/lambda/T/D/K` defaults. E3-Trace is a
-  lossless view of the exact 25 reported sensitivity points. The other seven
-  assets are visibly and machine-readably classified as paper-aligned
-  normalized companion profiles anchored to each dataset's reported
-  operating point; they are not independent sensitivity measurements. See
-  `rq4/by_dataset/provenance.json` for formulas and input hashes.
+- [RQ4 figures and archived values](rq4/by_dataset/README.md) include the
+  reported E3-Trace measurements and seven derived comparison curves.
 - `rq3/ablation_e3_theia.csv` and `rq3/partition_quality.csv` are convenient
   11-row and four-row views filtered losslessly from the master table.
   `rq3/figures/community_f1.{png,pdf}` publishes the process-level and
@@ -72,7 +66,6 @@ views and RQ7 figure before refreshing the byte-level manifest:
 ```bash
 python -m pip install -e '.[experiments]'
 python scripts/export_reported_site_views.py
-python scripts/build_rq4_by_dataset_profiles.py
 MPLCONFIGDIR=/tmp/attackweaver-rq4-mpl \
   python scripts/plot_rq4_by_dataset_profiles.py
 python scripts/refresh_reported_manifest.py \
