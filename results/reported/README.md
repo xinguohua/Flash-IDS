@@ -11,8 +11,8 @@ AttackWeaver project page and the paper-to-code checks.
   The current stage-overhead schema records partition time/host memory,
   search time/host/GPU memory, and reconstruction time/host/GPU memory in the
   units printed by the paper.
-- `website_dataset_summary.csv` is a lossless eight-release-view index used by
-  the website carousel. It combines the paper operating-point matching,
+- `website_dataset_summary.csv` lists the default settings for eight datasets.
+  It combines the paper operating-point matching,
   coverage, workload-reduction, and family-level stage-time values without
   estimating additional measurements.
 - `rq4/*.csv` contains the exact five-point E3-Trace sensitivity series for
@@ -20,8 +20,7 @@ AttackWeaver project page and the paper-to-code checks.
   search depth, and search width.
 - `rq4/figures/hyperparameters_e3_trace.{png,pdf}` is the corresponding
   publication figure in raster and vector form.
-- [RQ4 figures and archived values](rq4/by_dataset/README.md) include the
-  reported E3-Trace measurements and seven derived comparison curves.
+- [RQ4 figures and data](rq4/by_dataset/README.md) cover eight datasets.
 - `rq3/ablation_e3_theia.csv` and `rq3/partition_quality.csv` are convenient
   11-row and four-row views filtered losslessly from the master table.
   `rq3/figures/community_f1.{png,pdf}` publishes the process-level and
@@ -76,4 +75,4 @@ The plotting dependency is pinned to Matplotlib 3.9.2 and the figures use its
 bundled DejaVu Serif font. This makes the released figure formats
 deterministically reproducible in the pinned environment. The manifest remains
 the authoritative record of the released bytes; a per-file provenance class
-overrides its manuscript-aggregate default for normalized companion assets.
+overrides its manuscript-aggregate default.
