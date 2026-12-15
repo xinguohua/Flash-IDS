@@ -291,7 +291,7 @@ def test_rq4_dataset_profiles_preserve_reported_defaults_and_provenance() -> Non
     assert companion["independent_sensitivity_measurement"] is False
 
 
-def test_rq4_archive_is_complete_and_site_shows_reported_sweeps() -> None:
+def test_rq4_dataset_figures_and_website_carousel_are_complete() -> None:
     figure_dir = REPORTED / "rq4" / "by_dataset"
     website = (ROOT / "website" / "hyperparameters.html").read_text(
         encoding="utf-8"
@@ -310,13 +310,11 @@ def test_rq4_archive_is_complete_and_site_shows_reported_sweeps() -> None:
         for suffix in ("png", "pdf"):
             relative = f"rq4/by_dataset/{stem}.{suffix}"
             assert relative in manifest["files"]
+        assert f"rq4/by_dataset/{stem}.png" in website
 
-    assert "rq4/by_dataset/" not in website
-    for suffix in ("png", "pdf"):
-        relative = f"rq4/figures/hyperparameters_e3_trace.{suffix}"
-        assert relative in website
-        assert relative in manifest["files"]
-    sweeps = list((REPORTED / "rq4").glob("*_e3_trace.csv"))
-    assert len(sweeps) == 5
-    for sweep in sweeps:
-        assert f"rq4/{sweep.name}" in website
+    assert website.count('data-figure-index="') == 8
+    assert "rq4/by_dataset/provenance.json" in website
+    assert 'id="figure-image"' in website
+    assert 'id="figure-link"' not in website
+    assert "Open full resolution" not in website
+    assert " download=" not in website
