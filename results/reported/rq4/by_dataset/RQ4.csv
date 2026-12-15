@@ -1,0 +1,161 @@
+dataset,dataset_order,release_family,parameter_key,parameter_order,parameter_symbol,parameter_label,parameter_value,sweep_index,accuracy_percent,precision_percent,recall_percent,coverage_percent,workload_reduction_percent,time_seconds,time_kind
+E3-Theia,1,DARPA E3,gamma,1,γ,Leiden resolution,0.50,0,97.06,85.02,84.19,77.81,48.63,26.12,search
+E3-Theia,1,DARPA E3,gamma,1,γ,Leiden resolution,0.75,1,98.55,91.89,91.36,84.32,51.10,20.68,search
+E3-Theia,1,DARPA E3,gamma,1,γ,Leiden resolution,1.50,3,97.64,81.38,87.06,78.73,49.21,19.56,search
+E3-Theia,1,DARPA E3,gamma,1,γ,Leiden resolution,2.00,4,92.33,52.64,59.87,60.65,34.04,24.24,search
+E3-Theia,1,DARPA E3,lambda,2,λ,Evidence compactness weight,0.10,0,98.98,92.92,93.52,78.44,47.33,23.53,search
+E3-Theia,1,DARPA E3,lambda,2,λ,Evidence compactness weight,0.20,1,99.15,95.15,94.30,80.29,50.08,19.27,search
+E3-Theia,1,DARPA E3,lambda,2,λ,Evidence compactness weight,0.40,3,99.45,97.05,96.93,87.39,56.32,17.05,search
+E3-Theia,1,DARPA E3,lambda,2,λ,Evidence compactness weight,0.50,4,99.07,94.93,94.04,81.91,51.15,15.96,search
+E3-Theia,1,DARPA E3,T,3,T,Graph-level matching threshold,0.10,0,87.47,31.48,35.05,13.40,14.04,23.86,search
+E3-Theia,1,DARPA E3,T,3,T,Graph-level matching threshold,0.20,1,89.19,35.40,46.82,24.13,29.22,18.14,search
+E3-Theia,1,DARPA E3,T,3,T,Graph-level matching threshold,0.60,3,95.15,76.14,75.04,71.99,51.97,13.00,search
+E3-Theia,1,DARPA E3,T,3,T,Graph-level matching threshold,0.80,4,89.31,33.33,50.76,36.98,32.60,6.86,search
+E3-Theia,1,DARPA E3,D,4,D,Search depth,2.00,0,,,,70.65,45.63,21.10,reconstruction
+E3-Theia,1,DARPA E3,D,4,D,Search depth,4.00,1,,,,77.73,51.23,25.89,reconstruction
+E3-Theia,1,DARPA E3,D,4,D,Search depth,8.00,3,,,,91.19,59.69,30.15,reconstruction
+E3-Theia,1,DARPA E3,D,4,D,Search depth,12.00,4,,,,90.99,60.21,32.06,reconstruction
+E3-Theia,1,DARPA E3,K,5,K,Search width,3.00,0,,,,77.01,49.19,18.14,reconstruction
+E3-Theia,1,DARPA E3,K,5,K,Search width,5.00,1,,,,86.03,54.83,26.30,reconstruction
+E3-Theia,1,DARPA E3,K,5,K,Search width,9.00,3,,,,90.47,59.26,39.14,reconstruction
+E3-Theia,1,DARPA E3,K,5,K,Search width,12.00,4,,,,90.79,59.09,38.09,reconstruction
+E3-Trace,2,DARPA E3,gamma,1,γ,Leiden resolution,0.50,0,96.56,80.91,80.38,72.43,44.96,26.00,search
+E3-Trace,2,DARPA E3,gamma,1,γ,Leiden resolution,0.75,1,98.45,91.51,91.08,82.27,51.48,21.00,search
+E3-Trace,2,DARPA E3,gamma,1,γ,Leiden resolution,1.50,3,96.99,83.16,83.02,75.19,46.83,19.00,search
+E3-Trace,2,DARPA E3,gamma,1,γ,Leiden resolution,2.00,4,93.50,63.60,63.49,57.50,35.81,24.00,search
+E3-Trace,2,DARPA E3,lambda,2,λ,Evidence compactness weight,0.10,0,99.05,94.95,94.31,82.64,47.83,22.40,search
+E3-Trace,2,DARPA E3,lambda,2,λ,Evidence compactness weight,0.20,1,99.31,96.44,95.76,85.91,52.16,19.20,search
+E3-Trace,2,DARPA E3,lambda,2,λ,Evidence compactness weight,0.40,3,99.38,96.97,96.08,86.12,54.08,16.50,search
+E3-Trace,2,DARPA E3,lambda,2,λ,Evidence compactness weight,0.50,4,98.99,94.72,93.85,82.35,49.41,15.70,search
+E3-Trace,2,DARPA E3,T,3,T,Graph-level matching threshold,0.10,0,93.09,61.57,59.89,50.13,29.41,22.00,search
+E3-Trace,2,DARPA E3,T,3,T,Graph-level matching threshold,0.20,1,95.39,74.22,74.00,65.72,40.51,18.00,search
+E3-Trace,2,DARPA E3,T,3,T,Graph-level matching threshold,0.60,3,95.22,73.44,72.66,65.10,42.13,14.00,search
+E3-Trace,2,DARPA E3,T,3,T,Graph-level matching threshold,0.80,4,92.27,56.79,55.61,48.05,31.75,10.00,search
+E3-Trace,2,DARPA E3,D,4,D,Search depth,2.00,0,,,,75.24,44.11,18.70,reconstruction
+E3-Trace,2,DARPA E3,D,4,D,Search depth,4.00,1,,,,83.66,51.73,24.30,reconstruction
+E3-Trace,2,DARPA E3,D,4,D,Search depth,8.00,3,,,,91.83,58.55,32.60,reconstruction
+E3-Trace,2,DARPA E3,D,4,D,Search depth,12.00,4,,,,91.90,58.54,35.50,reconstruction
+E3-Trace,2,DARPA E3,K,5,K,Search width,3.00,0,,,,78.11,46.29,20.30,reconstruction
+E3-Trace,2,DARPA E3,K,5,K,Search width,5.00,1,,,,87.32,54.11,26.00,reconstruction
+E3-Trace,2,DARPA E3,K,5,K,Search width,9.00,3,,,,92.10,59.22,35.40,reconstruction
+E3-Trace,2,DARPA E3,K,5,K,Search width,12.00,4,,,,92.20,59.28,36.60,reconstruction
+E3-Cadets,3,DARPA E3,gamma,1,γ,Leiden resolution,0.50,0,97.69,87.85,87.96,78.34,49.06,28.87,search
+E3-Cadets,3,DARPA E3,gamma,1,γ,Leiden resolution,0.75,1,99.26,95.89,95.52,84.90,55.07,22.19,search
+E3-Cadets,3,DARPA E3,gamma,1,γ,Leiden resolution,1.50,3,96.37,80.96,82.39,73.91,45.65,19.16,search
+E3-Cadets,3,DARPA E3,gamma,1,γ,Leiden resolution,2.00,4,93.90,68.58,71.28,62.29,40.05,25.30,search
+E3-Cadets,3,DARPA E3,lambda,2,λ,Evidence compactness weight,0.10,0,99.33,96.67,95.70,82.43,50.39,21.21,search
+E3-Cadets,3,DARPA E3,lambda,2,λ,Evidence compactness weight,0.20,1,99.49,97.74,97.05,85.59,53.81,19.17,search
+E3-Cadets,3,DARPA E3,lambda,2,λ,Evidence compactness weight,0.40,3,99.54,98.07,97.09,85.48,55.30,16.22,search
+E3-Cadets,3,DARPA E3,lambda,2,λ,Evidence compactness weight,0.50,4,99.37,96.44,96.01,82.60,53.27,15.28,search
+E3-Cadets,3,DARPA E3,T,3,T,Graph-level matching threshold,0.10,0,92.98,64.87,64.73,50.95,28.57,23.74,search
+E3-Cadets,3,DARPA E3,T,3,T,Graph-level matching threshold,0.20,1,93.95,70.73,66.54,57.59,37.87,17.96,search
+E3-Cadets,3,DARPA E3,T,3,T,Graph-level matching threshold,0.60,3,97.46,88.89,86.45,79.61,49.02,13.25,search
+E3-Cadets,3,DARPA E3,T,3,T,Graph-level matching threshold,0.80,4,94.79,73.54,77.36,62.21,44.81,7.49,search
+E3-Cadets,3,DARPA E3,D,4,D,Search depth,2.00,0,,,,77.16,46.34,21.57,reconstruction
+E3-Cadets,3,DARPA E3,D,4,D,Search depth,4.00,1,,,,84.68,53.57,24.32,reconstruction
+E3-Cadets,3,DARPA E3,D,4,D,Search depth,8.00,3,,,,89.90,58.55,31.90,reconstruction
+E3-Cadets,3,DARPA E3,D,4,D,Search depth,12.00,4,,,,89.61,58.55,32.74,reconstruction
+E3-Cadets,3,DARPA E3,K,5,K,Search width,3.00,0,,,,73.98,44.48,19.55,reconstruction
+E3-Cadets,3,DARPA E3,K,5,K,Search width,5.00,1,,,,84.97,54.28,24.95,reconstruction
+E3-Cadets,3,DARPA E3,K,5,K,Search width,9.00,3,,,,90.79,60.01,36.47,reconstruction
+E3-Cadets,3,DARPA E3,K,5,K,Search width,12.00,4,,,,90.71,59.91,40.96,reconstruction
+E3-ClearScope,4,DARPA E3,gamma,1,γ,Leiden resolution,0.50,0,98.03,89.98,87.10,85.99,54.31,22.93,search
+E3-ClearScope,4,DARPA E3,gamma,1,γ,Leiden resolution,0.75,1,99.28,96.90,95.55,93.60,61.62,20.28,search
+E3-ClearScope,4,DARPA E3,gamma,1,γ,Leiden resolution,1.50,3,97.23,82.51,83.18,77.18,47.65,18.65,search
+E3-ClearScope,4,DARPA E3,gamma,1,γ,Leiden resolution,2.00,4,93.89,68.28,59.71,58.64,35.43,21.73,search
+E3-ClearScope,4,DARPA E3,lambda,2,λ,Evidence compactness weight,0.10,0,99.46,97.86,96.72,93.98,59.03,20.51,search
+E3-ClearScope,4,DARPA E3,lambda,2,λ,Evidence compactness weight,0.20,1,99.74,99.14,98.08,97.01,63.39,19.25,search
+E3-ClearScope,4,DARPA E3,lambda,2,λ,Evidence compactness weight,0.40,3,99.30,97.31,94.83,86.65,54.24,16.18,search
+E3-ClearScope,4,DARPA E3,lambda,2,λ,Evidence compactness weight,0.50,4,98.89,93.63,91.98,81.74,47.37,16.30,search
+E3-ClearScope,4,DARPA E3,T,3,T,Graph-level matching threshold,0.10,0,92.90,67.76,64.27,67.42,41.54,21.17,search
+E3-ClearScope,4,DARPA E3,T,3,T,Graph-level matching threshold,0.20,1,94.63,72.33,69.15,71.92,43.03,17.42,search
+E3-ClearScope,4,DARPA E3,T,3,T,Graph-level matching threshold,0.60,3,97.78,90.89,91.57,91.77,61.16,14.27,search
+E3-ClearScope,4,DARPA E3,T,3,T,Graph-level matching threshold,0.80,4,95.93,82.19,79.52,80.03,52.02,9.79,search
+E3-ClearScope,4,DARPA E3,D,4,D,Search depth,2.00,0,,,,78.56,44.92,17.19,reconstruction
+E3-ClearScope,4,DARPA E3,D,4,D,Search depth,4.00,1,,,,90.09,56.34,24.55,reconstruction
+E3-ClearScope,4,DARPA E3,D,4,D,Search depth,8.00,3,,,,97.78,64.37,33.38,reconstruction
+E3-ClearScope,4,DARPA E3,D,4,D,Search depth,12.00,4,,,,97.41,64.85,37.44,reconstruction
+E3-ClearScope,4,DARPA E3,K,5,K,Search width,3.00,0,,,,83.10,48.91,20.54,reconstruction
+E3-ClearScope,4,DARPA E3,K,5,K,Search width,5.00,1,,,,91.68,58.49,26.55,reconstruction
+E3-ClearScope,4,DARPA E3,K,5,K,Search width,9.00,3,,,,99.16,67.07,34.83,reconstruction
+E3-ClearScope,4,DARPA E3,K,5,K,Search width,12.00,4,,,,98.60,66.79,34.35,reconstruction
+E5-Theia,5,DARPA E5,gamma,1,γ,Leiden resolution,0.50,0,94.70,67.65,74.76,72.04,35.48,27.85,search
+E5-Theia,5,DARPA E5,gamma,1,γ,Leiden resolution,0.75,1,96.77,78.32,89.70,84.34,42.89,25.12,search
+E5-Theia,5,DARPA E5,gamma,1,γ,Leiden resolution,1.50,3,95.48,74.71,78.22,73.71,39.25,22.31,search
+E5-Theia,5,DARPA E5,gamma,1,γ,Leiden resolution,2.00,4,92.96,59.00,64.71,64.06,34.09,27.94,search
+E5-Theia,5,DARPA E5,lambda,2,λ,Evidence compactness weight,0.10,0,97.40,82.55,92.66,86.09,40.22,26.41,search
+E5-Theia,5,DARPA E5,lambda,2,λ,Evidence compactness weight,0.20,1,97.67,83.63,94.19,90.14,44.03,23.55,search
+E5-Theia,5,DARPA E5,lambda,2,λ,Evidence compactness weight,0.40,3,97.65,83.68,94.18,88.92,45.01,20.90,search
+E5-Theia,5,DARPA E5,lambda,2,λ,Evidence compactness weight,0.50,4,97.37,82.15,92.34,84.09,40.35,19.53,search
+E5-Theia,5,DARPA E5,T,3,T,Graph-level matching threshold,0.10,0,93.00,64.30,69.30,66.65,30.84,28.96,search
+E5-Theia,5,DARPA E5,T,3,T,Graph-level matching threshold,0.20,1,93.48,69.43,75.17,73.80,33.28,22.11,search
+E5-Theia,5,DARPA E5,T,3,T,Graph-level matching threshold,0.60,3,93.36,65.77,63.79,62.70,36.24,15.63,search
+E5-Theia,5,DARPA E5,T,3,T,Graph-level matching threshold,0.80,4,91.65,59.86,52.57,57.81,28.51,8.71,search
+E5-Theia,5,DARPA E5,D,4,D,Search depth,2.00,0,,,,81.04,36.95,17.96,reconstruction
+E5-Theia,5,DARPA E5,D,4,D,Search depth,4.00,1,,,,83.52,42.20,23.92,reconstruction
+E5-Theia,5,DARPA E5,D,4,D,Search depth,8.00,3,,,,95.10,49.16,35.24,reconstruction
+E5-Theia,5,DARPA E5,D,4,D,Search depth,12.00,4,,,,94.60,48.64,36.95,reconstruction
+E5-Theia,5,DARPA E5,K,5,K,Search width,3.00,0,,,,80.47,39.63,20.28,reconstruction
+E5-Theia,5,DARPA E5,K,5,K,Search width,5.00,1,,,,91.55,45.85,27.29,reconstruction
+E5-Theia,5,DARPA E5,K,5,K,Search width,9.00,3,,,,96.03,49.96,38.12,reconstruction
+E5-Theia,5,DARPA E5,K,5,K,Search width,12.00,4,,,,95.61,49.84,40.36,reconstruction
+E5-Cadets,6,DARPA E5,gamma,1,γ,Leiden resolution,0.50,0,95.30,71.85,80.30,67.31,34.57,29.13,search
+E5-Cadets,6,DARPA E5,gamma,1,γ,Leiden resolution,0.75,1,97.30,82.44,90.01,78.76,42.11,24.16,search
+E5-Cadets,6,DARPA E5,gamma,1,γ,Leiden resolution,1.50,3,95.86,76.31,86.46,78.29,38.96,22.31,search
+E5-Cadets,6,DARPA E5,gamma,1,γ,Leiden resolution,2.00,4,92.70,57.93,66.34,58.91,27.68,28.55,search
+E5-Cadets,6,DARPA E5,lambda,2,λ,Evidence compactness weight,0.10,0,98.18,87.54,94.13,84.92,42.94,26.26,search
+E5-Cadets,6,DARPA E5,lambda,2,λ,Evidence compactness weight,0.20,1,98.43,88.99,95.16,87.88,45.04,23.36,search
+E5-Cadets,6,DARPA E5,lambda,2,λ,Evidence compactness weight,0.40,3,98.28,88.17,93.76,82.95,42.64,20.75,search
+E5-Cadets,6,DARPA E5,lambda,2,λ,Evidence compactness weight,0.50,4,97.83,85.79,92.07,79.15,37.65,20.35,search
+E5-Cadets,6,DARPA E5,T,3,T,Graph-level matching threshold,0.10,0,92.92,60.76,61.82,56.71,28.91,27.38,search
+E5-Cadets,6,DARPA E5,T,3,T,Graph-level matching threshold,0.20,1,96.09,74.59,74.41,74.48,38.71,21.65,search
+E5-Cadets,6,DARPA E5,T,3,T,Graph-level matching threshold,0.60,3,93.05,59.59,58.40,57.96,30.42,17.30,search
+E5-Cadets,6,DARPA E5,T,3,T,Graph-level matching threshold,0.80,4,91.08,55.96,51.97,52.77,26.47,15.05,search
+E5-Cadets,6,DARPA E5,D,4,D,Search depth,2.00,0,,,,76.61,38.38,22.45,reconstruction
+E5-Cadets,6,DARPA E5,D,4,D,Search depth,4.00,1,,,,83.56,42.69,26.73,reconstruction
+E5-Cadets,6,DARPA E5,D,4,D,Search depth,8.00,3,,,,90.73,48.50,32.57,reconstruction
+E5-Cadets,6,DARPA E5,D,4,D,Search depth,12.00,4,,,,90.78,48.76,34.53,reconstruction
+E5-Cadets,6,DARPA E5,K,5,K,Search width,3.00,0,,,,77.43,38.01,19.92,reconstruction
+E5-Cadets,6,DARPA E5,K,5,K,Search width,5.00,1,,,,85.54,43.93,27.67,reconstruction
+E5-Cadets,6,DARPA E5,K,5,K,Search width,9.00,3,,,,90.67,49.72,39.44,reconstruction
+E5-Cadets,6,DARPA E5,K,5,K,Search width,12.00,4,,,,90.38,49.35,38.12,reconstruction
+OpTC,7,DARPA OpTC,gamma,1,γ,Leiden resolution,0.50,0,95.46,74.48,75.81,66.17,25.55,37.63,search
+OpTC,7,DARPA OpTC,gamma,1,γ,Leiden resolution,0.75,1,97.55,84.17,90.50,80.75,30.17,29.40,search
+OpTC,7,DARPA OpTC,gamma,1,γ,Leiden resolution,1.50,3,95.34,73.78,77.90,64.89,26.57,25.67,search
+OpTC,7,DARPA OpTC,gamma,1,γ,Leiden resolution,2.00,4,92.40,58.79,58.38,52.44,21.01,33.10,search
+OpTC,7,DARPA OpTC,lambda,2,λ,Evidence compactness weight,0.10,0,97.33,82.55,88.95,73.38,22.64,30.96,search
+OpTC,7,DARPA OpTC,lambda,2,λ,Evidence compactness weight,0.20,1,97.48,84.30,90.39,74.51,25.26,26.69,search
+OpTC,7,DARPA OpTC,lambda,2,λ,Evidence compactness weight,0.40,3,98.24,88.32,95.55,90.79,32.48,22.64,search
+OpTC,7,DARPA OpTC,lambda,2,λ,Evidence compactness weight,0.50,4,97.86,86.32,93.10,84.31,30.11,21.90,search
+OpTC,7,DARPA OpTC,T,3,T,Graph-level matching threshold,0.10,0,91.57,55.64,53.34,50.19,17.76,30.46,search
+OpTC,7,DARPA OpTC,T,3,T,Graph-level matching threshold,0.20,1,94.92,67.59,67.69,63.11,23.88,24.47,search
+OpTC,7,DARPA OpTC,T,3,T,Graph-level matching threshold,0.60,3,95.01,72.28,75.53,69.93,26.08,18.10,search
+OpTC,7,DARPA OpTC,T,3,T,Graph-level matching threshold,0.80,4,93.32,57.23,62.30,54.08,22.03,8.74,search
+OpTC,7,DARPA OpTC,D,4,D,Search depth,2.00,0,,,,75.47,25.39,18.12,reconstruction
+OpTC,7,DARPA OpTC,D,4,D,Search depth,4.00,1,,,,85.56,30.07,26.70,reconstruction
+OpTC,7,DARPA OpTC,D,4,D,Search depth,8.00,3,,,,90.43,32.56,35.89,reconstruction
+OpTC,7,DARPA OpTC,D,4,D,Search depth,12.00,4,,,,90.11,32.90,39.72,reconstruction
+OpTC,7,DARPA OpTC,K,5,K,Search width,3.00,0,,,,78.43,25.00,22.80,reconstruction
+OpTC,7,DARPA OpTC,K,5,K,Search width,5.00,1,,,,86.39,30.12,27.77,reconstruction
+OpTC,7,DARPA OpTC,K,5,K,Search width,9.00,3,,,,91.25,33.96,37.67,reconstruction
+OpTC,7,DARPA OpTC,K,5,K,Search width,12.00,4,,,,91.40,33.97,39.78,reconstruction
+ATLAS,8,ATLAS,gamma,1,γ,Leiden resolution,0.50,0,97.46,86.10,89.80,85.39,54.73,22.54,search
+ATLAS,8,ATLAS,gamma,1,γ,Leiden resolution,0.75,1,99.33,96.55,95.20,91.32,61.04,20.23,search
+ATLAS,8,ATLAS,gamma,1,γ,Leiden resolution,1.50,3,95.89,77.90,81.81,73.55,48.55,17.32,search
+ATLAS,8,ATLAS,gamma,1,γ,Leiden resolution,2.00,4,91.82,55.17,65.27,60.33,41.30,21.93,search
+ATLAS,8,ATLAS,lambda,2,λ,Evidence compactness weight,0.10,0,99.28,96.27,95.25,88.84,56.04,22.47,search
+ATLAS,8,ATLAS,lambda,2,λ,Evidence compactness weight,0.20,1,99.45,97.36,96.13,90.38,58.40,18.17,search
+ATLAS,8,ATLAS,lambda,2,λ,Evidence compactness weight,0.40,3,99.48,97.51,96.45,89.90,59.49,15.78,search
+ATLAS,8,ATLAS,lambda,2,λ,Evidence compactness weight,0.50,4,99.07,94.90,94.16,87.24,53.86,14.24,search
+ATLAS,8,ATLAS,T,3,T,Graph-level matching threshold,0.10,0,93.94,61.38,66.56,52.05,28.37,20.21,search
+ATLAS,8,ATLAS,T,3,T,Graph-level matching threshold,0.20,1,95.42,73.52,69.33,68.67,39.46,17.43,search
+ATLAS,8,ATLAS,T,3,T,Graph-level matching threshold,0.60,3,98.50,89.14,90.29,82.74,56.68,13.40,search
+ATLAS,8,ATLAS,T,3,T,Graph-level matching threshold,0.80,4,96.17,81.42,75.49,73.14,44.60,9.62,search
+ATLAS,8,ATLAS,D,4,D,Search depth,2.00,0,,,,76.24,42.66,14.27,reconstruction
+ATLAS,8,ATLAS,D,4,D,Search depth,4.00,1,,,,89.80,58.95,17.06,reconstruction
+ATLAS,8,ATLAS,D,4,D,Search depth,8.00,3,,,,96.21,64.50,22.38,reconstruction
+ATLAS,8,ATLAS,D,4,D,Search depth,12.00,4,,,,96.17,64.30,23.80,reconstruction
+ATLAS,8,ATLAS,K,5,K,Search width,3.00,0,,,,83.17,47.45,13.23,reconstruction
+ATLAS,8,ATLAS,K,5,K,Search width,5.00,1,,,,92.47,59.74,17.47,reconstruction
+ATLAS,8,ATLAS,K,5,K,Search width,9.00,3,,,,96.97,66.49,26.70,reconstruction
+ATLAS,8,ATLAS,K,5,K,Search width,12.00,4,,,,96.85,66.56,27.04,reconstruction
